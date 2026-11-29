@@ -178,6 +178,20 @@ describe('browsing the shop', () => {
     expect(body.items[0].owned).toBe(true);
   });
 
+  it('counts a scenario received by gift as an article owned, even withdrawn', async () => {
+    const gift = await insertScenario();
+    await insertItem({ title: gift.title, type: 'scenario', assetKey: null, scenarioId: gift.id, available: false });
+    const sold = await insertScenario('Le Dernier Train de Nuit');
+    await insertItem({ title: sold.title, type: 'scenario', assetKey: null, scenarioId: sold.id });
+    await prisma.scenarioOwnership.create({ data: { userId: user.userId, scenarioId: gift.id } });
+
+    const body = (await browse('?category=scenario')).json();
+    expect(body.items.map((item: { title: string; owned: boolean }) => [item.title, item.owned])).toEqual([
+      [gift.title, true],
+      [sold.title, false],
+    ]);
+  });
+
   it('refuses a category it does not know', async () => {
     expect((await browse('?category=potion')).statusCode).toBe(400);
     expect((await browse('?category=token&limit=500')).statusCode).toBe(400);
@@ -258,11 +272,13 @@ describe('pinning from the backoffice', () => {
     expect((await browse('')).json().items).toEqual([]);
   });
 
-  it('refuses to pin a scenario nothing sells', async () => {
+  it('gives back its article to a scenario that had none, when it is put on sale', async () => {
     const scenario = await insertScenario();
 
-    const response = await patch(`/admin/scenarios/${scenario.id}`, { pinned: true });
+    const response = await patch(`/admin/scenarios/${scenario.id}`, { available: true, pinned: true });
 
-    expect(response.statusCode).toBe(400);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ shopItems: 1, available: true, pinned: true });
+    expect(titles((await browse('')).json())).toEqual([scenario.title]);
   });
 });

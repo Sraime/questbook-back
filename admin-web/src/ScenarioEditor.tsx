@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { Autocomplete, type Choice } from './Autocomplete';
-import { formatDate } from './format';
+import { formatDate, toCents } from './format';
 import { PinnedCheck } from './PinnedCheck';
 import { ScenarioOwners } from './ScenarioOwners';
 import type { AdminAsset, ScenarioDetail } from './types';
@@ -55,6 +55,9 @@ interface Draft {
   maxRecommendedPlayers: number;
   averageDurationMinutes: number;
   grantOnSignup: boolean;
+  available: boolean;
+  /// En euros, tel qu'on l'ecrit : la conversion en centimes se fait a l'envoi.
+  price: string;
   pinned: boolean;
   npcs: NpcRow[];
   clues: ClueRow[];
@@ -71,6 +74,8 @@ const blank = (): Draft => ({
   maxRecommendedPlayers: 5,
   averageDurationMinutes: 180,
   grantOnSignup: false,
+  available: false,
+  price: '0.00',
   pinned: false,
   npcs: [],
   clues: [],
@@ -85,12 +90,14 @@ const from = (scenario: ScenarioDetail): Draft => ({
   maxRecommendedPlayers: scenario.maxRecommendedPlayers,
   averageDurationMinutes: scenario.averageDurationMinutes,
   grantOnSignup: scenario.grantOnSignup,
+  available: scenario.available,
+  price: (scenario.priceCents / 100).toFixed(2),
   pinned: scenario.pinned,
   npcs: scenario.npcs.map((npc) => ({ key: newKey(), ...npc })),
   clues: scenario.clues.map((clue) => ({ key: newKey(), ...clue })),
 });
 
-/// L'aventure telle qu'elle part au serveur, sans la case de la boutique.
+/// L'aventure telle qu'elle part au serveur, sans son article.
 const contentOf = (draft: Draft) => ({
   title: draft.title.trim(),
   description: draft.description.trim(),
@@ -119,6 +126,7 @@ function missing(draft: Draft): string | null {
   if (draft.description.trim().length === 0) return 'Il faut un résumé.';
   if (draft.context.trim().length === 0) return 'Il faut un contexte.';
   if (draft.rundownMarkdown.trim().length === 0) return 'Il faut un déroulé.';
+  if (toCents(draft.price) === null) return 'Le prix doit être un nombre positif.';
   if (draft.maxRecommendedPlayers < draft.minRecommendedPlayers) {
     return 'Le maximum de joueurs est sous le minimum.';
   }
@@ -190,15 +198,18 @@ export function ScenarioEditor({
     setBusy(true);
     try {
       const content = contentOf(draft);
+      const article = {
+        available: draft.available,
+        priceCents: toCents(draft.price) ?? 0,
+        pinned: draft.pinned,
+      };
       // Tout enregistrement de l'aventure la date a nouveau, et chaque app qui
-      // l'a telechargee la recharge. Epingler ne change que la boutique : seul,
-      // il part seul.
+      // l'a telechargee la recharge. L'article ne change que la boutique :
+      // seul, il part seul.
       const body =
-        scenario === null
-          ? content
-          : JSON.stringify(content) === JSON.stringify(contentOf(from(scenario)))
-            ? { pinned: draft.pinned }
-            : { ...content, pinned: draft.pinned };
+        scenario !== null && JSON.stringify(content) === JSON.stringify(contentOf(from(scenario)))
+          ? article
+          : { ...content, ...article };
 
       const updated =
         scenario === null
@@ -328,19 +339,38 @@ export function ScenarioEditor({
             </em>
           </span>
         </label>
+      </div>
 
-        {scenario !== null && (
-          <PinnedCheck
-            checked={draft.pinned}
-            onChange={(pinned) => change({ pinned })}
-            disabled={scenario.shopItems === 0}
-            hint={
-              scenario.shopItems === 0
-                ? 'Aucun article ne la vend seule : il n’y a rien à mettre à la une.'
-                : undefined
-            }
+      <div className="block">
+        <h3>L’article</h3>
+        <p className="muted">
+          Ce que la boutique en montre : le titre et le résumé ci-dessus, et ce qui suit.
+        </p>
+
+        <label className="note">
+          Prix, en euros — la boutique ne vend encore que ce qui est à 0
+          <input
+            value={draft.price}
+            onChange={(event) => change({ price: event.target.value })}
+            inputMode="decimal"
           />
-        )}
+        </label>
+
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.available}
+            onChange={(event) => change({ available: event.target.checked })}
+          />
+          <span>
+            <strong>En vente</strong>
+            <em>
+              Décoché, il disparaît de la boutique. Ceux qui ont l’aventure la gardent.
+            </em>
+          </span>
+        </label>
+
+        <PinnedCheck checked={draft.pinned} onChange={(pinned) => change({ pinned })} />
       </div>
 
       {/* La case ci-dessus donne l'aventure a tout le monde, ce bloc a

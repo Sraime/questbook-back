@@ -94,7 +94,9 @@ export interface ScenarioDetail {
   owners: number;
   sessions: number;
   shopItems: number;
-  /// Ses articles sont a la une de la boutique.
+  /// L'article qui la vend : en vente, a quel prix, a la une.
+  available: boolean;
+  priceCents: number;
   pinned: boolean;
 }
 

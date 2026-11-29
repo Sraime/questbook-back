@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, imageUrl } from './api';
 import { kindLabels } from './AssetEditor';
 import { Autocomplete, type Choice } from './Autocomplete';
-import { formatDate } from './format';
+import { formatDate, toCents } from './format';
 import { PinnedCheck } from './PinnedCheck';
 import type { AdminAsset, AdminBundle, ScenarioSummary } from './types';
 
@@ -43,11 +43,6 @@ const from = (bundle: AdminBundle | null): Draft => ({
   imageBytes: 0,
   preview: null,
 });
-
-const toCents = (price: string): number | null => {
-  const value = Number(price.replace(',', '.'));
-  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
-};
 
 /// Creer un bundle, ou corriger un bundle existant.
 ///
