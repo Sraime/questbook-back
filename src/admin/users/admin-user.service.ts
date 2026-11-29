@@ -1,8 +1,12 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { isSuspended } from '../../modules/auth/suspension.js';
 import { recordAudit } from '../audit.js';
-import type { DeleteUserInput, SuspendUserInput } from './admin-user.schemas.js';
+import type {
+  DeleteUserInput,
+  ListUsersQuery,
+  SuspendUserInput,
+} from './admin-user.schemas.js';
 
 export interface AdminUserDetail {
   id: string;
@@ -19,57 +23,192 @@ export interface AdminUserDetail {
   openReports: number;
 }
 
-/// Ce qu'il faut pour juger une mesure sans ouvrir le dossier : qui, pourquoi,
-/// depuis quand, et jusqu'a quand. Le compte des tables et des personnages n'y
-/// est pas — il coute une jointure par ligne et ne sert qu'a la fermeture.
-export interface SuspendedUserSummary {
+/// Une ligne de la liste : de quoi reconnaitre le compte, et savoir s'il y a
+/// quelque chose a regarder — une mesure en cours, des dossiers ouverts.
+export interface AdminUserSummary {
   id: string;
   email: string | null;
   displayName: string | null;
-  suspendedAt: string;
+  createdAt: string;
+  suspended: boolean;
+  suspendedAt: string | null;
   suspendedUntil: string | null;
   suspensionReason: string | null;
+  openReports: number;
 }
+
+export interface AdminUserPage {
+  items: AdminUserSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/// Un jour de la courbe : les inscrits du jour, et le total au soir.
+export interface GrowthDay {
+  date: string;
+  added: number;
+  total: number;
+}
+
+export interface UserGrowth {
+  days: GrowthDay[];
+  total: number;
+  added: number;
+}
+
+/// Tout ce que le compte a dans le jeu, pour le juger sur pieces.
+export interface AdminUserFile extends AdminUserDetail {
+  scenarios: Array<{ id: string; title: string; source: string; grantedAt: string }>;
+  tables: Array<{
+    id: string;
+    title: string;
+    role: string;
+    members: number;
+    joinedAt: string;
+  }>;
+  sessions: {
+    total: number;
+    items: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      status: string;
+      tableId: string;
+      tableTitle: string;
+      gameMaster: boolean;
+      /// Sa reponse a la convocation, nulle tant qu'il n'a rien dit.
+      attendance: string | null;
+    }>;
+  };
+  investigators: Array<{
+    id: string;
+    name: string;
+    occupation: string | null;
+    systemId: string;
+    updatedAt: string;
+  }>;
+  assets: Array<{ itemId: string; title: string; source: string; acquiredAt: string }>;
+  reports: Array<{
+    id: string;
+    status: string;
+    contentType: string;
+    reason: string;
+    resolution: string | null;
+    createdAt: string;
+  }>;
+}
+
+/// Les seances montrees sur la fiche. Un MJ assidu en a des centaines, et
+/// la fiche sert a juger un comportement recent, pas a archiver.
+const SESSIONS_SHOWN = 30;
+
+const GROWTH_DAYS = 30;
+
+/// Une mesure encore active.
+///
+/// Une suspension datee expire d'elle-meme, sans que rien ne la balaie :
+/// `suspendedAt` reste pose apres l'echeance. Filtrer sur sa seule presence
+/// remplirait donc la liste de comptes deja revenus, et c'est exactement ce
+/// qu'on ne veut pas montrer a quelqu'un qui cherche qui est encore dehors.
+const activeSuspension = (at: Date): Prisma.UserWhereInput => ({
+  suspendedAt: { not: null },
+  OR: [{ suspendedUntil: null }, { suspendedUntil: { gt: at } }],
+});
 
 export class AdminUserService {
   constructor(private readonly prisma: PrismaClient) {}
 
-  /// Les comptes sous le coup d'une mesure encore active.
+  /// Les comptes, les derniers inscrits d'abord.
   ///
-  /// Une suspension datee expire d'elle-meme, sans que rien ne la balaie :
-  /// `suspendedAt` reste pose apres l'echeance. Filtrer sur sa seule presence
-  /// remplirait donc la liste de comptes deja revenus, et c'est exactement ce
-  /// qu'on ne veut pas montrer a quelqu'un qui cherche qui est encore dehors.
-  ///
-  /// L'ordre dit ce qu'il y a a faire : **les indefinies d'abord**, seules a
-  /// attendre une decision humaine — personne ne les reverra jamais si cet
-  /// ecran ne les montre pas — puis les datees, par echeance la plus proche.
-  async listSuspended(at: Date = new Date()): Promise<SuspendedUserSummary[]> {
-    const users = await this.prisma.user.findMany({
-      where: {
-        suspendedAt: { not: null },
-        OR: [{ suspendedUntil: null }, { suspendedUntil: { gt: at } }],
-      },
-      orderBy: [{ suspendedUntil: { sort: 'asc', nulls: 'first' } }, { suspendedAt: 'asc' }],
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        suspendedAt: true,
-        suspendedUntil: true,
-        suspensionReason: true,
-      },
-    });
+  /// Avec `suspended`, l'ordre change parce que la question change : **les
+  /// suspensions indefinies d'abord**, seules a attendre une decision
+  /// humaine — personne ne les reverra jamais si cet ecran ne les montre
+  /// pas — puis les datees, par echeance la plus proche.
+  async list(query: ListUsersQuery, at: Date = new Date()): Promise<AdminUserPage> {
+    const search = query.q?.trim();
+    const where: Prisma.UserWhereInput = {
+      AND: [
+        search
+          ? {
+              OR: [
+                { displayName: { contains: search, mode: 'insensitive' } },
+                { email: { contains: search, mode: 'insensitive' } },
+              ],
+            }
+          : {},
+        query.suspended ? activeSuspension(at) : {},
+      ],
+    };
 
-    return users.map((user) => ({
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      // Le `where` l'exclut, mais le type le laisse nullable.
-      suspendedAt: user.suspendedAt!.toISOString(),
-      suspendedUntil: user.suspendedUntil?.toISOString() ?? null,
-      suspensionReason: user.suspensionReason,
-    }));
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = query.suspended
+      ? [{ suspendedUntil: { sort: 'asc', nulls: 'first' } }, { suspendedAt: 'asc' }]
+      : [{ createdAt: 'desc' }, { id: 'asc' }];
+
+    const [total, users] = await this.prisma.$transaction([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        orderBy,
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+        include: {
+          _count: { select: { reportsAbout: { where: { status: 'open' } } } },
+        },
+      }),
+    ]);
+
+    return {
+      total,
+      page: query.page,
+      limit: query.limit,
+      items: users.map((user) => ({
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        createdAt: user.createdAt.toISOString(),
+        suspended: isSuspended(user, at),
+        suspendedAt: user.suspendedAt?.toISOString() ?? null,
+        suspendedUntil: user.suspendedUntil?.toISOString() ?? null,
+        suspensionReason: user.suspensionReason,
+        openReports: user._count.reportsAbout,
+      })),
+    };
+  }
+
+  /// Le nombre de comptes sur les trente derniers jours, jour par jour.
+  ///
+  /// Les jours sont ceux de Paris : un inscrit de 0 h 30 compte pour le jour
+  /// qui commence, pas pour la veille comme en UTC. Un compte ferme sort de
+  /// la courbe **retroactivement** — il n'y a pas d'historique, seulement
+  /// les dates d'inscription des comptes qui existent encore.
+  async growth(): Promise<UserGrowth> {
+    const rows = await this.prisma.$queryRaw<Array<{ day: string; added: number; total: number }>>`
+      WITH days AS (
+        SELECT generate_series(
+          (now() AT TIME ZONE 'Europe/Paris')::date - ${GROWTH_DAYS - 1}::int,
+          (now() AT TIME ZONE 'Europe/Paris')::date,
+          interval '1 day'
+        )::date AS day
+      ),
+      signups AS (
+        SELECT (created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Paris')::date AS day
+        FROM users
+      )
+      SELECT
+        to_char(days.day, 'YYYY-MM-DD') AS day,
+        (SELECT count(*) FROM signups WHERE signups.day = days.day)::int AS added,
+        (SELECT count(*) FROM signups WHERE signups.day <= days.day)::int AS total
+      FROM days
+      ORDER BY days.day
+    `;
+
+    const days = rows.map((row) => ({ date: row.day, added: row.added, total: row.total }));
+    return {
+      days,
+      total: days.at(-1)?.total ?? 0,
+      added: days.reduce((sum, day) => sum + day.added, 0),
+    };
   }
 
   async detail(id: string): Promise<AdminUserDetail> {
@@ -100,6 +239,107 @@ export class AdminUserService {
       ownedTables: user._count.ownedTables,
       characters: user._count.characters,
       openReports,
+    };
+  }
+
+  /// La fiche complete : ce qu'il possede, ou il joue, et ce qu'on lui
+  /// reproche. Les seances sont celles des tables dont il est membre,
+  /// qu'il y ait repondu ou non.
+  async file(id: string): Promise<AdminUserFile> {
+    const detail = await this.detail(id);
+
+    const sessionsWhere: Prisma.GameSessionWhereInput = {
+      table: { members: { some: { userId: id } } },
+    };
+
+    const [scenarios, memberships, sessionTotal, sessions, investigators, assets, reports] =
+      await this.prisma.$transaction([
+        this.prisma.scenarioOwnership.findMany({
+          where: { userId: id },
+          orderBy: { grantedAt: 'desc' },
+          include: { scenario: { select: { title: true } } },
+        }),
+        this.prisma.tableMember.findMany({
+          where: { userId: id },
+          orderBy: { joinedAt: 'desc' },
+          include: {
+            table: { select: { title: true, _count: { select: { members: true } } } },
+          },
+        }),
+        this.prisma.gameSession.count({ where: sessionsWhere }),
+        this.prisma.gameSession.findMany({
+          where: sessionsWhere,
+          orderBy: { startsAt: 'desc' },
+          take: SESSIONS_SHOWN,
+          include: {
+            table: { select: { title: true, ownerId: true } },
+            attendances: { where: { userId: id }, select: { status: true } },
+          },
+        }),
+        this.prisma.character.findMany({
+          where: { userId: id, deletedAt: null },
+          orderBy: { updatedAt: 'desc' },
+        }),
+        this.prisma.shopItemOwnership.findMany({
+          where: { userId: id, item: { type: 'asset' } },
+          orderBy: { acquiredAt: 'desc' },
+          include: { item: { select: { title: true } } },
+        }),
+        this.prisma.report.findMany({
+          where: { reportedUserId: id },
+          orderBy: { createdAt: 'desc' },
+        }),
+      ]);
+
+    return {
+      ...detail,
+      scenarios: scenarios.map((ownership) => ({
+        id: ownership.scenarioId,
+        title: ownership.scenario.title,
+        source: ownership.source,
+        grantedAt: ownership.grantedAt.toISOString(),
+      })),
+      tables: memberships.map((membership) => ({
+        id: membership.tableId,
+        title: membership.table.title,
+        role: membership.role,
+        members: membership.table._count.members,
+        joinedAt: membership.joinedAt.toISOString(),
+      })),
+      sessions: {
+        total: sessionTotal,
+        items: sessions.map((session) => ({
+          id: session.id,
+          title: session.title,
+          startsAt: session.startsAt.toISOString(),
+          status: session.status,
+          tableId: session.tableId,
+          tableTitle: session.table.title,
+          gameMaster: session.table.ownerId === id,
+          attendance: session.attendances[0]?.status ?? null,
+        })),
+      },
+      investigators: investigators.map((character) => ({
+        id: character.id,
+        name: character.name,
+        occupation: character.occupation,
+        systemId: character.systemId,
+        updatedAt: character.updatedAt.toISOString(),
+      })),
+      assets: assets.map((ownership) => ({
+        itemId: ownership.itemId,
+        title: ownership.item.title,
+        source: ownership.source,
+        acquiredAt: ownership.acquiredAt.toISOString(),
+      })),
+      reports: reports.map((report) => ({
+        id: report.id,
+        status: report.status,
+        contentType: report.contentType,
+        reason: report.reason,
+        resolution: report.resolution,
+        createdAt: report.createdAt.toISOString(),
+      })),
     };
   }
 

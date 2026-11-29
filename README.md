@@ -506,8 +506,10 @@ du poste, et une ligne par rafraîchissement noierait celles qui comptent.
 
 | Méthode  | Route                       | Description                            |
 | -------- | --------------------------- | -------------------------------------- |
-| `GET`    | `/admin/users/suspended`    | Les mesures encore actives             |
+| `GET`    | `/admin/users`              | `?q=&suspended=true&page=&limit=` — la liste paginée |
+| `GET`    | `/admin/users/growth`       | Le nombre de comptes, jour par jour, sur trente jours |
 | `GET`    | `/admin/users/:id`          | Le compte, et ce qu'une fermeture détruirait |
+| `GET`    | `/admin/users/:id/file`     | La fiche : scénarios, tables, séances, investigateurs, assets, signalements |
 | `POST`   | `/admin/users/:id/suspend`  | `{ reason, until? }`                   |
 | `DELETE` | `/admin/users/:id/suspend`  | Lève la suspension                     |
 | `DELETE` | `/admin/users/:id`          | `{ confirmEmail }` — ferme le compte   |
@@ -521,18 +523,29 @@ d'elle-même**, relue à chaque contrôle plutôt que balayée par une tâche de
 fond : il n'y a pas d'ordonnanceur ici, et une colonne que personne ne nettoie
 garderait quelqu'un dehors pour toujours.
 
-C'est ce qui rend `GET /admin/users/suspended` moins anodin qu'il n'y paraît :
-**filtrer sur la seule présence de `suspended_at` listerait des comptes déjà
-revenus**, puisque rien ne l'efface à l'échéance. La route applique donc le
-même `isSuspended` que les quatre contrôles.
+C'est ce qui rend le filtre `GET /admin/users?suspended=true` moins anodin
+qu'il n'y paraît : **filtrer sur la seule présence de `suspended_at`
+listerait des comptes déjà revenus**, puisque rien ne l'efface à l'échéance.
+Le filtre applique donc la même règle que `isSuspended` et les quatre
+contrôles.
 
-L'ordre y porte le sens : **les indéfinies d'abord**, seules à attendre une
-décision humaine — sans écran qui les rappelle, elles deviennent une exclusion
-définitive par oubli plutôt que par décision — puis les datées, par échéance la
-plus proche.
+Avec ce filtre, l'ordre change et porte le sens : **les indéfinies d'abord**,
+seules à attendre une décision humaine — sans écran qui les rappelle, elles
+deviennent une exclusion définitive par oubli plutôt que par décision — puis
+les datées, par échéance la plus proche. Sans lui, les derniers inscrits
+d'abord. La recherche `q` porte sur le pseudo et l'adresse, sans tenir
+compte de la casse.
 
-Cette route existe parce que la file des signalements ne répond pas à la
-question : une fois le dossier classé, le compte suspendu sort de l'écran.
+Les suspendus n'ont plus de vue à eux dans le backoffice : ils se trouvent
+parmi les comptes, par ce filtre. Il existe parce que la file des
+signalements ne répond pas à la question : une fois le dossier classé, le
+compte suspendu sort de l'écran.
+
+`GET /admin/users/growth` compte les jours **à l'heure de Paris**, et ne
+connaît que les comptes qui existent encore : un compte fermé disparaît de
+toute la courbe, faute d'historique. La fiche (`/:id/file`) montre les
+trente séances les plus récentes des tables dont le compte est membre, et
+leur nombre total.
 
 #### Elle mord à quatre endroits
 

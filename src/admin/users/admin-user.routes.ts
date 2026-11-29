@@ -4,6 +4,7 @@ import { currentAdmin } from '../plugins/admin-auth.js';
 import { AdminUserService } from './admin-user.service.js';
 import {
   deleteUserSchema,
+  listUsersQuerySchema,
   suspendUserSchema,
   userIdParamsSchema,
 } from './admin-user.schemas.js';
@@ -17,12 +18,20 @@ const adminUserRoutes: FastifyPluginAsync = async (fastify) => {
 
   app.addHook('preHandler', app.requireAdmin);
 
-  // Avant `/:id`, sinon `suspended` serait lu comme un identifiant — et
-  // rejete par le `uuid()` du schema, ce qui ferait un 400 obscur.
-  app.get('/suspended', async () => service.listSuspended());
+  app.get('/', { schema: { querystring: listUsersQuerySchema } }, async (request) =>
+    service.list(request.query),
+  );
+
+  // Avant `/:id`, sinon `growth` serait lu comme un identifiant — et rejete
+  // par le `uuid()` du schema, ce qui ferait un 400 obscur.
+  app.get('/growth', async () => service.growth());
 
   app.get('/:id', { schema: { params: userIdParamsSchema } }, async (request) =>
     service.detail(request.params.id),
+  );
+
+  app.get('/:id/file', { schema: { params: userIdParamsSchema } }, async (request) =>
+    service.file(request.params.id),
   );
 
   app.post(

@@ -6,6 +6,12 @@ import type { UserDetail } from './types';
 interface UserPanelProps {
   userId: string;
   onError: (message: string) => void;
+  /// Ce qu'on montre une fois le compte ferme. Par defaut, la page se
+  /// recharge : tout ce qu'elle affichait de lui vient de disparaitre.
+  onClosed?: () => void;
+  /// « Le compte visé » sous un signalement ; sur sa propre fiche, il n'est
+  /// visé par rien.
+  title?: string;
 }
 
 /// Les durees proposees, plutot qu'un champ de date.
@@ -20,7 +26,7 @@ const durations: Array<{ label: string; days: number | null }> = [
   { label: 'Indéfiniment', days: null },
 ];
 
-export function UserPanel({ userId, onError }: UserPanelProps) {
+export function UserPanel({ userId, onError, onClosed, title = 'Le compte visé' }: UserPanelProps) {
   const [user, setUser] = useState<UserDetail | null>(null);
   const [reason, setReason] = useState('');
   const [days, setDays] = useState<number | null>(7);
@@ -50,7 +56,7 @@ export function UserPanel({ userId, onError }: UserPanelProps) {
   if (user === null) {
     return (
       <div className="block">
-        <h3>Le compte visé</h3>
+        <h3>{title}</h3>
         <p className="muted">Chargement…</p>
       </div>
     );
@@ -90,7 +96,8 @@ export function UserPanel({ userId, onError }: UserPanelProps) {
         method: 'DELETE',
         body: { confirmEmail },
       });
-      window.location.reload();
+      if (onClosed) onClosed();
+      else window.location.reload();
     });
 
   // Un compte Apple sans adresse se confirme par son identifiant.
@@ -98,7 +105,7 @@ export function UserPanel({ userId, onError }: UserPanelProps) {
 
   return (
     <div className={user.suspended ? 'block sanction suspended' : 'block sanction'}>
-      <h3>Le compte visé</h3>
+      <h3>{title}</h3>
 
       <dl className="facts">
         <div>

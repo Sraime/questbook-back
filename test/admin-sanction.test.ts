@@ -271,8 +271,14 @@ describe('a dated suspension', () => {
 });
 
 describe('the list of suspended accounts', () => {
-  const listSuspended = () =>
-    admin.inject({ method: 'GET', url: '/admin/users/suspended', headers: authHeader });
+  const listSuspended = async () => {
+    const response = await admin.inject({
+      method: 'GET',
+      url: '/admin/users?suspended=true',
+      headers: authHeader,
+    });
+    return response.json().items as Array<Record<string, unknown>>;
+  };
 
   it('leaves out an account whose suspension has run out', async () => {
     const dehors = await signIn(product, 'dehors');
@@ -291,7 +297,7 @@ describe('the list of suspended accounts', () => {
       data: { suspendedUntil: new Date(Date.now() - 1000) },
     });
 
-    const listed = (await listSuspended()).json() as { id: string }[];
+    const listed = (await listSuspended()) as { id: string }[];
 
     expect(listed.map((u) => u.id)).toEqual([dehors.userId]);
   });
@@ -311,7 +317,7 @@ describe('the list of suspended accounts', () => {
     });
     await suspend(indefini.userId, { reason: 'Sans terme.' });
 
-    const listed = (await listSuspended()).json() as { id: string }[];
+    const listed = (await listSuspended()) as { id: string }[];
 
     expect(listed.map((u) => u.id)).toEqual([indefini.userId, proche.userId, tardif.userId]);
   });
@@ -320,7 +326,7 @@ describe('the list of suspended accounts', () => {
     const user = await signIn(product, 'genant');
     await suspend(user.userId, { reason: 'Propos insultants envers un autre joueur.' });
 
-    expect((await listSuspended()).json()[0]).toMatchObject({
+    expect((await listSuspended())[0]).toMatchObject({
       suspensionReason: 'Propos insultants envers un autre joueur.',
       suspendedUntil: null,
     });
@@ -329,15 +335,15 @@ describe('the list of suspended accounts', () => {
   it('empties out once the measure is lifted', async () => {
     const user = await signIn(product, 'genant');
     await suspend(user.userId, { reason: 'Erreur.' });
-    expect((await listSuspended()).json()).toHaveLength(1);
+    expect((await listSuspended())).toHaveLength(1);
 
     await lift(user.userId);
 
-    expect((await listSuspended()).json()).toEqual([]);
+    expect((await listSuspended())).toEqual([]);
   });
 
   it('is closed to anyone without a session', async () => {
-    const anonymous = await admin.inject({ method: 'GET', url: '/admin/users/suspended' });
+    const anonymous = await admin.inject({ method: 'GET', url: '/admin/users?suspended=true' });
 
     expect(anonymous.statusCode).toBe(401);
   });
