@@ -1,6 +1,7 @@
 import type { PrismaClient, User } from '@prisma/client';
 import { conflict, unauthorized } from '../../lib/errors.js';
 import { hashToken, randomToken } from '../../lib/tokens.js';
+import { legalVersions, pendingLegal, type LegalDocument } from './legal.js';
 import { requireNotSuspended } from './suspension.js';
 import type { AppleVerifier } from './apple-verifier.js';
 import type { GoogleVerifier } from './google-verifier.js';
@@ -23,11 +24,20 @@ export interface PublicUser {
   displayName: string | null;
   pictureUrl: string | null;
 
-  /// Nul tant que le compte n'a pas accepté les conditions d'utilisation.
+  /// Nul tant que le compte n'a pas accepté les versions en vigueur des
+  /// conditions d'utilisation et de la politique de confidentialité.
   /// Voyage avec chaque réponse d'authentification — connexion, rafraîchisse-
   /// ment, `/me` — parce que l'app barre l'écran là-dessus : le lui faire
   /// demander à part ajouterait un appel là où il n'en faut aucun.
+  ///
+  /// Nul aussi quand un texte a changé depuis : c'est ce qui fait redemander
+  /// leur accord aux apps déjà publiées, qui ne connaissent que ce champ.
   termsAcceptedAt: string | null;
+
+  /// Les textes qui ont changé depuis le dernier accord du compte, pour que
+  /// l'app dise ce qu'elle redemande. Vide pour un compte qui n'a encore
+  /// rien accepté : rien n'a changé pour lui, tout est neuf.
+  legalChanges: LegalDocument[];
 }
 
 /// Signs a short-lived access token. Injected rather than imported so the
@@ -43,13 +53,18 @@ export interface AuthServiceOptions {
   refreshTokenTtlDays: number;
 }
 
-export const toPublicUser = (user: User): PublicUser => ({
-  id: user.id,
-  email: user.email,
-  displayName: user.displayName,
-  pictureUrl: user.pictureUrl,
-  termsAcceptedAt: user.termsAcceptedAt?.toISOString() ?? null,
-});
+export const toPublicUser = (user: User): PublicUser => {
+  const pending = pendingLegal(user);
+  const accepted = pending.length === 0 ? user.termsAcceptedAt : null;
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    pictureUrl: user.pictureUrl,
+    termsAcceptedAt: accepted?.toISOString() ?? null,
+    legalChanges: user.termsAcceptedAt === null ? [] : pending,
+  };
+};
 
 export class AuthService {
   constructor(private readonly options: AuthServiceOptions) {}
@@ -228,11 +243,13 @@ export class AuthService {
     return toPublicUser(user);
   }
 
-  /// Enregistre l'acceptation des conditions d'utilisation.
+  /// Enregistre l'acceptation des versions en vigueur des deux textes : ce
+  /// sont celles que les liens de l'écran ouvraient.
   ///
   /// Idempotent, mais **sans réécrire la date** : ce qui compte est le moment
   /// où le compte a dit oui, et un second appel — l'app relancée deux fois
-  /// sur un réseau capricieux — ne doit pas le déplacer.
+  /// sur un réseau capricieux — ne doit pas le déplacer. Seule une nouvelle
+  /// version la déplace, puisqu'il y a alors un nouvel accord.
   async acceptTerms(userId: string): Promise<PublicUser> {
     const user = await this.options.prisma.user
       .findUnique({ where: { id: userId } })
@@ -241,12 +258,16 @@ export class AuthService {
     if (!user) {
       throw unauthorized('Account no longer exists');
     }
-    if (user.termsAcceptedAt) return toPublicUser(user);
+    if (user.termsAcceptedAt && pendingLegal(user).length === 0) return toPublicUser(user);
 
     return toPublicUser(
       await this.options.prisma.user.update({
         where: { id: userId },
-        data: { termsAcceptedAt: new Date() },
+        data: {
+          termsAcceptedAt: new Date(),
+          termsVersion: legalVersions.terms,
+          privacyVersion: legalVersions.privacy,
+        },
       }),
     );
   }

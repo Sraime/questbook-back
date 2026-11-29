@@ -2,6 +2,8 @@ import type { PrismaClient } from '@prisma/client';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { recordAudit } from '../audit.js';
 import type { CreateScenarioInput, UpdateScenarioInput } from './admin-scenario.schemas.js';
+import { newShelf, shelfChange } from '../shelf.js';
+import { createScenarioArticle } from './scenario-article.js';
 
 /// Ce qui tient dans une ligne de liste : de quoi reconnaitre une aventure et
 /// mesurer ce qu'elle pese, sans charger un deroule de quinze pages par ligne.
@@ -52,6 +54,10 @@ export interface AdminScenarioDetail {
   owners: number;
   sessions: number;
   shopItems: number;
+  /// L'article qui la vend : en vente, a quel prix, a la une.
+  available: boolean;
+  priceCents: number;
+  pinned: boolean;
 }
 
 export interface AdminScenarioOwner {
@@ -115,6 +121,10 @@ export class AdminScenarioService {
       include: {
         npcs: { orderBy: { sortOrder: 'asc' } },
         clues: { orderBy: { sortOrder: 'asc' } },
+        shopItems: {
+          orderBy: { createdAt: 'asc' },
+          select: { available: true, priceCents: true, pinned: true },
+        },
         _count: { select: { ownerships: true, sessions: true, shopItems: true } },
       },
     });
@@ -157,11 +167,15 @@ export class AdminScenarioService {
       owners: scenario._count.ownerships,
       sessions: scenario._count.sessions,
       shopItems: scenario._count.shopItems,
+      available: scenario.shopItems.some((item) => item.available),
+      priceCents: scenario.shopItems[0]?.priceCents ?? 0,
+      pinned: scenario.shopItems.some((item) => item.pinned),
     };
   }
 
   async create(adminId: string, input: CreateScenarioInput): Promise<AdminScenarioDetail> {
-    const { npcs, clues, ...fields } = input;
+    const { npcs, clues, available, priceCents, pinned, ...fields } = input;
+    const shelf = newShelf({ available, pinned });
 
     const created = await this.prisma.$transaction(async (tx) => {
       const scenario = await tx.scenario.create({
@@ -185,12 +199,20 @@ export class AdminScenarioService {
         },
       });
 
+      await createScenarioArticle(tx, scenario, { ...shelf, priceCents });
+
       await recordAudit(tx, {
         adminId,
         action: 'scenario.create',
         targetType: 'scenario',
         targetId: scenario.id,
-        details: { title: scenario.title, npcs: npcs.length, clues: clues.length },
+        details: {
+          title: scenario.title,
+          npcs: npcs.length,
+          clues: clues.length,
+          ...shelf,
+          priceCents,
+        },
       });
 
       return scenario;
@@ -210,6 +232,8 @@ export class AdminScenarioService {
       include: {
         npcs: { select: { id: true } },
         clues: { select: { id: true } },
+        shopItems: { select: { available: true, pinned: true } },
+        _count: { select: { shopItems: true } },
       },
     });
 
@@ -217,7 +241,22 @@ export class AdminScenarioService {
       throw notFound('Scenario introuvable');
     }
 
-    const { npcs, clues, ...fields } = input;
+    const { npcs, clues, available, priceCents, pinned, ...fields } = input;
+    const article = {
+      ...shelfChange(
+        {
+          available: scenario.shopItems.some((item) => item.available),
+          pinned: scenario.shopItems.some((item) => item.pinned),
+        },
+        { available, pinned },
+      ),
+      ...(priceCents !== undefined ? { priceCents } : {}),
+    };
+    // L'article montre le titre et le resume de l'aventure : ils le suivent.
+    const shown = {
+      ...(fields.title !== undefined ? { title: fields.title } : {}),
+      ...(fields.description !== undefined ? { description: fields.description } : {}),
+    };
 
     // Une fourchette se corrige d'un cote a la fois : la borne absente du
     // corps est celle deja enregistree, pas une valeur libre.
@@ -253,7 +292,32 @@ export class AdminScenarioService {
       // pas de date a eux — celle du scenario est **le seul signal** qu'une
       // app possede pour savoir que sa copie a vieilli. Sans cette ligne, la
       // moitie des corrections du catalogue ne reveilleraient aucun appareil.
-      await tx.scenario.update({ where: { id }, data: { ...fields, updatedAt: at } });
+      //
+      // L'article seul n'y passe pas : c'est la boutique qui change, pas
+      // l'aventure, et chaque app qui l'a telechargee la croirait perimee.
+      if (Object.keys(fields).length > 0 || npcs !== undefined || clues !== undefined) {
+        await tx.scenario.update({ where: { id }, data: { ...fields, updatedAt: at } });
+      }
+
+      // Une aventure sans article n'existe plus depuis la migration qui les a
+      // crees, mais une base restauree d'avant en aurait encore : on le cree
+      // alors au lieu de laisser la vente sans effet.
+      if (scenario._count.shopItems === 0) {
+        await createScenarioArticle(
+          tx,
+          {
+            id,
+            title: fields.title ?? scenario.title,
+            description: fields.description ?? scenario.description,
+          },
+          article,
+        );
+      } else if (Object.keys(article).length > 0 || Object.keys(shown).length > 0) {
+        await tx.shopItem.updateMany({
+          where: { scenarioId: id },
+          data: { ...article, ...shown },
+        });
+      }
 
       if (npcs !== undefined) {
         await tx.scenarioNpc.deleteMany({ where: { id: { in: removedNpcs } } });
@@ -298,6 +362,7 @@ export class AdminScenarioService {
           npcsRemoved: removedNpcs.length,
           cluesRemoved: removedClues.length,
           revokedClueAccess,
+          ...article,
         },
       });
     });

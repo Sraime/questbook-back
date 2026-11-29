@@ -9,6 +9,8 @@ const bundleFields = {
   /// de vendre ce qui a un prix, mais un bundle peut deja en porter un.
   priceCents: z.number().int().min(0).max(100_000),
   available: z.boolean(),
+  /// A la une : la boutique s'ouvre sur ce rayon.
+  pinned: z.boolean(),
   /// En base64, comme l'image d'un asset.
   image: z.string().min(1).max(3_000_000),
   /// Les articles `asset` qu'il donne, dans l'ordre de l'ecran.
@@ -23,6 +25,7 @@ export const createBundleSchema = z.object({
   description: bundleFields.description.default(''),
   priceCents: bundleFields.priceCents.default(0),
   available: bundleFields.available.default(false),
+  pinned: bundleFields.pinned.default(false),
   assetItemIds: bundleFields.assetItemIds.default([]),
   scenarioIds: bundleFields.scenarioIds.default([]),
 });

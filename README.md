@@ -506,8 +506,10 @@ du poste, et une ligne par rafraîchissement noierait celles qui comptent.
 
 | Méthode  | Route                       | Description                            |
 | -------- | --------------------------- | -------------------------------------- |
-| `GET`    | `/admin/users/suspended`    | Les mesures encore actives             |
+| `GET`    | `/admin/users`              | `?q=&suspended=true&page=&limit=` — la liste paginée |
+| `GET`    | `/admin/users/growth`       | Le nombre de comptes, jour par jour, sur trente jours |
 | `GET`    | `/admin/users/:id`          | Le compte, et ce qu'une fermeture détruirait |
+| `GET`    | `/admin/users/:id/file`     | La fiche : scénarios, tables, séances, investigateurs, assets, signalements |
 | `POST`   | `/admin/users/:id/suspend`  | `{ reason, until? }`                   |
 | `DELETE` | `/admin/users/:id/suspend`  | Lève la suspension                     |
 | `DELETE` | `/admin/users/:id`          | `{ confirmEmail }` — ferme le compte   |
@@ -521,18 +523,29 @@ d'elle-même**, relue à chaque contrôle plutôt que balayée par une tâche de
 fond : il n'y a pas d'ordonnanceur ici, et une colonne que personne ne nettoie
 garderait quelqu'un dehors pour toujours.
 
-C'est ce qui rend `GET /admin/users/suspended` moins anodin qu'il n'y paraît :
-**filtrer sur la seule présence de `suspended_at` listerait des comptes déjà
-revenus**, puisque rien ne l'efface à l'échéance. La route applique donc le
-même `isSuspended` que les quatre contrôles.
+C'est ce qui rend le filtre `GET /admin/users?suspended=true` moins anodin
+qu'il n'y paraît : **filtrer sur la seule présence de `suspended_at`
+listerait des comptes déjà revenus**, puisque rien ne l'efface à l'échéance.
+Le filtre applique donc la même règle que `isSuspended` et les quatre
+contrôles.
 
-L'ordre y porte le sens : **les indéfinies d'abord**, seules à attendre une
-décision humaine — sans écran qui les rappelle, elles deviennent une exclusion
-définitive par oubli plutôt que par décision — puis les datées, par échéance la
-plus proche.
+Avec ce filtre, l'ordre change et porte le sens : **les indéfinies d'abord**,
+seules à attendre une décision humaine — sans écran qui les rappelle, elles
+deviennent une exclusion définitive par oubli plutôt que par décision — puis
+les datées, par échéance la plus proche. Sans lui, les derniers inscrits
+d'abord. La recherche `q` porte sur le pseudo et l'adresse, sans tenir
+compte de la casse.
 
-Cette route existe parce que la file des signalements ne répond pas à la
-question : une fois le dossier classé, le compte suspendu sort de l'écran.
+Les suspendus n'ont plus de vue à eux dans le backoffice : ils se trouvent
+parmi les comptes, par ce filtre. Il existe parce que la file des
+signalements ne répond pas à la question : une fois le dossier classé, le
+compte suspendu sort de l'écran.
+
+`GET /admin/users/growth` compte les jours **à l'heure de Paris**, et ne
+connaît que les comptes qui existent encore : un compte fermé disparaît de
+toute la courbe, faute d'historique. La fiche (`/:id/file`) montre les
+trente séances les plus récentes des tables dont le compte est membre, et
+leur nombre total.
 
 #### Elle mord à quatre endroits
 
@@ -638,6 +651,25 @@ L'ordre d'affichage n'est pas demandé, c'est celui du tableau reçu.
 `grantOnSignup` offre l'aventure à tout le monde : `grantStarterScenarios`
 tourne à chaque connexion, donc chaque compte la reçoit à la suivante.
 
+#### L'article qui la vend
+
+Une aventure est un article de la boutique, comme un asset : **la créer crée
+son article**, hors vente sauf avis contraire. Le bloc « L'article » de la
+fiche en règle le prix, la mise en vente et la une (`priceCents`, `available`,
+`pinned`). L'article reprend le titre et le résumé de l'aventure, et les
+suit quand on les corrige. `import-scenario.ts` le crée aussi, toujours hors
+vente, et `--remplacer` ne touche ni à son prix ni à sa vente.
+
+**Changer l'article seul ne date pas l'aventure.** Le formulaire n'envoie
+alors que ces trois champs : le reste daterait l'aventure, et chaque app qui
+l'a la retéléchargerait pour rien.
+
+Ces articles n'ont pas toujours existé : jusqu'à la migration
+`20261129140000_scenario_articles`, seules les deux aventures écrites à la main
+en septembre en avaient un, et une aventure saisie ou importée depuis ne se
+vendait nulle part. Une aventure qui n'en aurait pas, dans une base restaurée
+d'avant, en reçoit un au premier enregistrement.
+
 #### Donner une aventure à un compte
 
 `grantOnSignup` ne connaît que personne ou tout le monde, et la boutique
@@ -691,6 +723,30 @@ les quatre pions de joueur et les assets de nature personnage. La session le
 reprend tant que le MJ n'en a pas choisi un autre ; « Aucun » s'enregistre
 comme un choix, d'où la colonne `token` nullable de `session_npc_tokens`.
 
+### Les coupons de la boutique
+
+L'onglet « Coupons » crée des codes qui donnent un article — asset, scénario
+ou bundle, en vente ou non — jusqu'à une date et pour un nombre
+d'utilisations. Un compte n'utilise un coupon qu'une fois.
+
+| Méthode | Route                     | Ce qu'elle fait                                    |
+| ------- | ------------------------- | -------------------------------------------------- |
+| `GET`   | `/admin/coupons`          | Les coupons, du plus récent au plus ancien         |
+| `GET`   | `/admin/coupons/articles` | Tout ce qu'un coupon peut donner, retiré compris   |
+| `POST`  | `/admin/coupons`          | Crée le coupon : code, article, date limite, plafond |
+| `PATCH` | `/admin/coupons/:id`      | Date limite, plafond, actif ou non                 |
+
+Le code se tape ou se génère (huit caractères sans `0`, `O`, `1`, `I` ni `L`,
+qui se confondent une fois recopiés). Il est gardé **en clair**, à la
+différence d'une invitation : l'écran doit pouvoir le remontrer à qui le
+distribue, et il ouvre un article du catalogue, pas la table de quelqu'un.
+
+Le code et l'article ne changent plus après la création. Un coupon ne se
+supprime pas, il se désactive, et le plafond ne descend jamais sous ce qui a
+déjà servi. La date choisie à l'écran est incluse : le coupon vaut jusqu'à
+23 h 59 ce jour-là. Les actions journalisées sont `coupon.create` et
+`coupon.update`, **sans le code**, qu'un journal n'a pas à garder.
+
 ### Les assets de la boutique
 
 Ajouter un pion demandait une release de l'app : une image sous `assets/`, une
@@ -737,6 +793,11 @@ Ce qu'il faut savoir avant de cliquer :
 - **Rien ne se supprime.** Supprimer un article effacerait en cascade qui le
   possède. Décocher « En vente » le retire de la boutique ; ceux qui l'ont le
   gardent, et il reste dessiné sur les plateaux.
+- **« À la une »** met l'article sur le rayon où la boutique s'ouvre. La même
+  case existe sur un bundle et sur un scénario. **Seul un article en vente
+  peut y être** : la case est grisée sinon, retirer un article de la vente le
+  retire de la une, et l'API refuse d'y mettre un article retiré. La
+  contrainte `shop_items_pinned_on_sale` porte la même règle en base.
 - **Un asset embarqué dans l'app** (le Grand Ancien) n'a ici ni image ni
   nature : son dessin est dans le binaire. Seuls son titre, sa description et
   sa disponibilité se règlent ; le reste est refusé.
@@ -896,10 +957,32 @@ publication des conditions — personne ne les a acceptées, et supposer le
 contraire serait signer à leur place.
 
 `POST /auth/terms` est sans corps : il n'y a rien à nuancer dans un
-consentement, et la version acceptée se déduit de la date, seule publiée ce
-jour-là. Il est idempotent **sans réécrire la date** : une app relancée deux
-fois sur un réseau capricieux ne doit pas déplacer le moment où le compte a
-dit oui.
+consentement. Il enregistre l'accord aux **versions en vigueur** des
+conditions d'utilisation et de la politique de confidentialité
+(`users.terms_version`, `users.privacy_version`). Il est idempotent **sans
+réécrire la date** : une app relancée deux fois sur un réseau capricieux ne
+doit pas déplacer le moment où le compte a dit oui.
+
+#### Publier une nouvelle version d'un texte
+
+La version d'un texte est sa date d'entrée en vigueur, celle que sa page
+affiche sous le titre. `src/modules/auth/legal.ts` publie les deux, et un
+test refuse qu'elles divergent de `web/`. Publier, c'est donc changer **dans
+la même PR** la date de la page et celle de `legalVersions`.
+
+Dès le déploiement, tout compte qui avait accepté l'ancienne version reçoit
+`termsAcceptedAt: null` : l'app lui redemande son accord à l'ouverture
+suivante, puisque `restoreSession` relit le profil à chaque lancement. Les
+versions de l'app déjà publiées le font aussi, sans mise à jour — elles ne
+connaissent que ce champ. `legalChanges` dit en plus quels textes ont changé
+(`terms`, `privacy`), pour que l'écran ne se contente pas de tout
+représenter comme neuf ; il est vide pour un compte qui n'a jamais rien
+accepté.
+
+Une faute corrigée ne mérite pas de nouvelle version : redemander son accord
+à tout le monde pour une virgule userait le geste. Les deux pages promettent
+qu'un changement de fond sera « soumis dans l'application avant d'entrer en
+vigueur » : c'est ce mécanisme qui tient la promesse.
 
 ### Personnages
 
@@ -1332,9 +1415,11 @@ rangé dans la copie locale et celui que la liste vient de rendre : **deux dates
 | Méthode | Route                      | Description                                        |
 | ------- | -------------------------- | -------------------------------------------------- |
 | `GET`   | `/shop/items`              | Tout le catalogue, chaque article portant `owned`  |
+| `GET`   | `/shop/catalogue`          | Un rayon, page par page : `?category=featured\|token\|map\|scenario\|bundle&q=&offset=&limit=` rend `{ items, total, nextOffset }` |
 | `GET`   | `/shop/items/:id`          | Détail d'un article, `scenario_id` et `contents` compris |
 | `GET`   | `/shop/items/:id/image`    | L'image propre d'un article — celle d'un bundle    |
 | `POST`  | `/shop/items/:id/purchase` | Accorde l'article et le renvoie possédé            |
+| `POST`  | `/shop/coupons/redeem`     | Échange `{ code }` contre l'article du coupon : `{ item, alreadyOwned }` |
 
 Trois partis pris valent d'être connus.
 
@@ -1346,6 +1431,27 @@ vente** (`available` faux) ne se montre plus qu'à qui le possède — l'app lit
 dans cette liste les pions qu'un compte peut poser, et retirer un article ne
 doit le reprendre à personne. L'acheter est refusé, sauf pour un possesseur,
 pour qui un second achat reste sans effet.
+
+**Posséder une aventure, c'est posséder son article**, quel que soit le chemin
+par lequel elle est arrivée : cadeau de bienvenue, don à un compte nommé,
+bundle. Sans quoi la boutique proposerait le Phare de Kerloc'h à tous ceux à
+qui elle l'a offert. Cela vaut pour `owned`, pour la visibilité d'un article
+retiré, et pour un coupon, qui répond alors `alreadyOwned`.
+
+**L'écran de la boutique lit `/shop/catalogue`, pas `/shop/items`.** Il
+s'ouvre sur `featured`, les articles qu'un administrateur a mis **à la une**
+(`pinned`) ; les autres rayons sont une nature d'article, et `q` y cherche
+dans le titre sans tenir compte des accents ni de la casse — « clairiere »
+trouve « Clairière ». `q` est ignoré sur `featured`, que l'app montre sans
+champ de recherche. Les règles de visibilité sont celles de `/shop/items`,
+retrait compris. `/shop/items` reste entier : l'app y lit les pions d'un
+compte, et les versions déjà publiées s'y fient.
+
+Le tri et la pagination se font en mémoire, pas en SQL. Une carte et un pion
+sont deux articles `asset`, que seule la nature de leur `Asset` hébergé
+distingue — un asset embarqué, sans ligne, est un pion — et une recherche
+sans accents demanderait l'extension `unaccent`. Le catalogue tient en
+quelques dizaines d'articles : à quelques milliers, il faudra le reprendre.
 
 **La description voyage dès le résumé**, ce qui n'a pas toujours été le cas :
 elle était réservée au détail, jusqu'à ce que l'app affiche les scénarios
@@ -1393,6 +1499,28 @@ Le détail d'un bundle liste son contenu dans `contents`, chaque élément
 portant son propre `owned`. Un bundle a son image, envoyée depuis le
 backoffice et servie par `/shop/items/:id/image` ; `imageHash` la signale dès
 le résumé, et l'app nomme sa copie d'après lui.
+
+**Un coupon donne un article, gratuitement.** Le joueur tape un code dans la
+boutique ; l'article qu'il désigne — asset, scénario ou bundle — lui est
+accordé par le même chemin qu'un achat (`grantItem`, `source: 'coupon'`),
+quels que soient son prix et sa disponibilité : un code distribué est une
+promesse faite hors de la boutique. Le code se compare en majuscules, espaces
+retirés.
+
+- **Les refus sont des phrases à afficher** : `404` pour un code inconnu,
+  `409` pour un coupon désactivé, expiré ou épuisé. L'app les montre telles
+  quelles dans sa modale.
+- **Un article déjà possédé ne dépense rien.** La réponse porte
+  `alreadyOwned: true`, et l'app ouvre l'article quand même. Il en va de même
+  d'un second envoi du même code par le même compte, garanti par l'unicité
+  de `(coupon_id, user_id)` dans `shop_coupon_redemptions`.
+- **Le plafond tient sous la concurrence.** `used_count` n'avance que par une
+  mise à jour conditionnelle `used_count < max_uses`, et une contrainte
+  `CHECK` le borne en base : deux joueurs qui prennent la dernière
+  utilisation au même instant ne passent pas tous les deux.
+- **La route a son propre budget**, dix essais par cinq minutes, bien
+  en dessous de la limite globale : un code court se devine à qui peut en
+  essayer des centaines.
 
 **Deux scénarios sont en rayon**, semés par
 `20260921120000_shop_scenarios` : « Le Dernier Train de Nuit » et

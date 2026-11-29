@@ -69,10 +69,25 @@ const playersMakeSense = <T extends { minRecommendedPlayers?: number; maxRecomme
   }
 };
 
+/// L'article qui vend l'aventure en boutique. Il ne date pas l'aventure :
+/// c'est la boutique qui change, pas ce que les apps ont telecharge.
+const articleFields = {
+  available: z.boolean(),
+  /// En centimes, comme un bundle. La boutique refuse de vendre ce qui a un
+  /// prix tant que le paiement n'existe pas.
+  priceCents: z.number().int().min(0).max(100_000),
+  pinned: z.boolean(),
+};
+
 export const createScenarioSchema = z
   .object({
     ...scenarioFields,
     grantOnSignup: scenarioFields.grantOnSignup.default(false),
+    // Hors vente sauf avis contraire, comme un asset : on le relit dans le
+    // backoffice avant que les joueurs ne le voient en boutique.
+    available: articleFields.available.default(false),
+    priceCents: articleFields.priceCents.default(0),
+    pinned: articleFields.pinned.default(false),
     npcs: childrenFields.npcs.default([]),
     clues: childrenFields.clues.default([]),
   })
@@ -86,7 +101,7 @@ export const createScenarioSchema = z
 /// est supprime. Une fusion serait impossible a annuler depuis l'ecran —
 /// retirer un PNJ n'aurait aucun geste.
 export const updateScenarioSchema = z
-  .object({ ...scenarioFields, ...childrenFields })
+  .object({ ...scenarioFields, ...childrenFields, ...articleFields })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Au moins un champ doit etre fourni',

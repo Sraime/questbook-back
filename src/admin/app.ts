@@ -12,6 +12,7 @@ import adminReportRoutes from './reports/admin-report.routes.js';
 import adminScenarioRoutes from './scenarios/admin-scenario.routes.js';
 import adminAssetRoutes from './assets/admin-asset.routes.js';
 import adminBundleRoutes from './bundles/admin-bundle.routes.js';
+import adminCouponRoutes from './coupons/admin-coupon.routes.js';
 import adminUserRoutes from './users/admin-user.routes.js';
 
 export interface BuildAdminAppOptions {
@@ -108,6 +109,7 @@ export async function buildAdminApp(
   await app.register(adminScenarioRoutes, { prefix: '/admin/scenarios' });
   await app.register(adminAssetRoutes, { prefix: '/admin/assets' });
   await app.register(adminBundleRoutes, { prefix: '/admin/bundles' });
+  await app.register(adminCouponRoutes, { prefix: '/admin/coupons' });
 
   return app;
 }

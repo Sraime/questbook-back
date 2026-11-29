@@ -71,9 +71,10 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     async (request) => app.auth.rename(request.user.sub, request.body.displayName),
   );
 
-  /// Accepter les conditions d'utilisation. Sans corps : il n'y a rien à
-  /// nuancer dans un consentement, et la version acceptée se déduit de la
-  /// date — c'est la seule qui était publiée ce jour-là.
+  /// Accepter les conditions d'utilisation et la politique de
+  /// confidentialité. Sans corps : il n'y a rien à nuancer dans un
+  /// consentement, et ce sont les versions en vigueur qui sont acceptées —
+  /// celles que l'écran venait de faire lire.
   app.post('/terms', { preHandler: [app.authenticate] }, async (request) =>
     app.auth.acceptTerms(request.user.sub),
   );

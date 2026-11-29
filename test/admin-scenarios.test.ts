@@ -119,6 +119,48 @@ describe('writing a scenario', () => {
   });
 });
 
+describe('the article that sells a scenario', () => {
+  const shop = async () => {
+    const player = await signIn(product, 'joueuse');
+    const response = await product.app.inject({
+      method: 'GET',
+      url: '/api/v1/shop/catalogue?category=scenario',
+      headers: { authorization: `Bearer ${player.accessToken}` },
+    });
+    return response.json().items as { title: string; priceCents: number; description: string }[];
+  };
+
+  it('comes with the adventure, withdrawn until it is put on sale', async () => {
+    const created = (await create()).json();
+
+    expect(created).toMatchObject({ shopItems: 1, available: false, priceCents: 0, pinned: false });
+    expect(await shop()).toEqual([]);
+  });
+
+  it('is put on sale and priced from the adventure, and follows its title', async () => {
+    const created = (await create()).json();
+
+    const response = await update(created.id, {
+      available: true,
+      priceCents: 499,
+      title: 'La Cave aux murmures',
+      description: 'Une autre nuit sous la ville.',
+    });
+
+    expect(response.json()).toMatchObject({ available: true, priceCents: 499 });
+    expect(await shop()).toMatchObject([
+      { title: 'La Cave aux murmures', priceCents: 499, description: 'Une autre nuit sous la ville.' },
+    ]);
+  });
+
+  it('can be on sale from the start', async () => {
+    const created = (await create(draft({ available: true }))).json();
+
+    expect(created.available).toBe(true);
+    expect(await shop()).toHaveLength(1);
+  });
+});
+
 describe('correcting a scenario', () => {
   it('changes one field without asking for the fifteen others', async () => {
     const created = (await create()).json();

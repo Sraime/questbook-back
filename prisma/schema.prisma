@@ -35,12 +35,16 @@ model User {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  /// Quand ce compte a accepté les conditions d'utilisation. Nul tant qu'il
-  /// ne l'a pas fait, y compris pour les comptes anterieurs a leur
-  /// publication : c'est cette absence que l'app lit pour barrer l'écran.
-  /// Une date plutôt qu'un booléen, pour pouvoir redemander à la révision
-  /// suivante sans deviner qui avait vu quoi.
+  /// Quand ce compte a accepté pour la derniere fois les conditions
+  /// d'utilisation et la politique de confidentialité. Nul tant qu'il ne l'a
+  /// pas fait, y compris pour les comptes anterieurs a leur publication.
   termsAcceptedAt DateTime? @map("terms_accepted_at")
+
+  /// Les versions acceptées ce jour-la : la date d'entree en vigueur de
+  /// chaque texte, telle que `legal.ts` la publie. Une version publiee depuis
+  /// rend le consentement caduc, et l'app le redemande a l'ouverture.
+  termsVersion   String? @map("terms_version")
+  privacyVersion String? @map("privacy_version")
 
   /// Quand l'administration a ferme la porte a ce compte, et jusqu'a quand.
   ///
@@ -66,6 +70,7 @@ model User {
   notifications       Notification[]
   scenarioOwnerships  ScenarioOwnership[]
   shopItemOwnerships  ShopItemOwnership[]
+  couponRedemptions   ShopCouponRedemption[]
   reportsFiled        Report[]             @relation("ReportAuthor")
   reportsAbout        Report[]             @relation("ReportedUser")
   blocksMade          UserBlock[]          @relation("BlockAuthor")
@@ -464,6 +469,11 @@ model ShopItem {
   /// deleted: deleting would cascade into who owns it, and a token already
   /// on a board must keep its drawing.
   available   Boolean  @default(true)
+  /// Shown under "A la une", the shelf the shop opens on. Set from the
+  /// backoffice; an unpinned article is still found by its category. Only an
+  /// article on sale may be pinned: the check constraint
+  /// `shop_items_pinned_on_sale`, written in its migration, enforces it.
+  pinned      Boolean  @default(false)
   /// A picture sent from the backoffice, which only bundles have: unlike an
   /// asset, a bundle has no drawing of its own to borrow. Takes precedence
   /// over `imageKey` when present.
@@ -478,9 +488,57 @@ model ShopItem {
   ownerships     ShopItemOwnership[]
   bundleEntries  ShopBundleEntry[]   @relation("BundleContent")
   includedIn     ShopBundleEntry[]   @relation("BundledAsset")
+  coupons        ShopCoupon[]
 
   @@index([sortOrder])
   @@map("shop_items")
+}
+
+/// A code typed in the shop that hands one article over for free, whatever
+/// its price and whether it is still on sale.
+///
+/// The code is stored as is, not hashed like an invitation: the backoffice
+/// has to show it again to whoever hands it out, and it unlocks a catalogue
+/// article rather than someone's table. It is kept upper case, which is how
+/// the redeem route compares it.
+model ShopCoupon {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  itemId    String   @map("item_id")
+  /// Past this instant the code is refused, uses left or not.
+  expiresAt DateTime @map("expires_at")
+  maxUses   Int      @map("max_uses")
+  /// Only ever moved by a conditional update against `maxUses`, so two
+  /// players redeeming the last use at once cannot both get through.
+  usedCount Int      @default(0) @map("used_count")
+  /// Switched off from the backoffice to stop a code that leaked. A coupon
+  /// is never deleted: who used it stays readable.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  item        ShopItem               @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  redemptions ShopCouponRedemption[]
+
+  @@index([itemId])
+  @@map("shop_coupons")
+}
+
+/// One account having used one coupon. Unique per pair: a coupon gives its
+/// article once to an account, and a replayed request must not spend a
+/// second use.
+model ShopCouponRedemption {
+  id         String   @id @default(uuid())
+  couponId   String   @map("coupon_id")
+  userId     String   @map("user_id")
+  redeemedAt DateTime @default(now()) @map("redeemed_at")
+
+  coupon ShopCoupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, userId])
+  @@index([userId])
+  @@map("shop_coupon_redemptions")
 }
 
 /// One thing a bundle hands over: an `asset` article or a scenario, exactly
