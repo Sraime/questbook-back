@@ -23,6 +23,10 @@ export interface AuditEntry {
 /// have mattered — the ones that failed halfway.
 ///
 /// Never pass a secret in `details`: no password, no code, no session token.
+/// No email or name either — the account's id is enough to find it while it
+/// exists. A line outlives the account it names, for up to
+/// [auditRetentionDays], and the privacy policy promises that deleting an
+/// account leaves nothing behind that says who it was.
 export async function recordAudit(client: AuditClient, entry: AuditEntry): Promise<void> {
   await client.adminAuditEntry.create({
     data: {

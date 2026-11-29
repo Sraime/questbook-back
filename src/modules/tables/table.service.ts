@@ -455,7 +455,7 @@ export class TableService {
 
     const updated = await this.prisma.tableInvitation.updateMany({
       where: { id: invitationId, tableId, status: 'pending' },
-      data: { status: 'revoked', respondedAt: new Date() },
+      data: { status: 'revoked', respondedAt: new Date(), email: null },
     });
 
     if (updated.count === 0) {
@@ -607,6 +607,8 @@ export class TableService {
           status: accept ? 'accepted' : 'declined',
           respondedAt: new Date(),
           invitedUserId: userId,
+          // L'adresse n'a servi qu'a envoyer le lien.
+          email: null,
         },
       });
 
@@ -702,12 +704,14 @@ function assertRedeemable(invitation: { status: string; expiresAt: Date }): void
     throw conflict('Cette invitation a déjà été utilisée.');
   }
 
-  if (invitation.status !== 'pending') {
-    throw conflict('Cette invitation n’est plus valable.');
+  // Avant le statut : la purge quotidienne passe une invitation expiree en
+  // `expired`, et le lien doit continuer de dire pourquoi il ne marche plus.
+  if (invitation.status === 'expired' || invitation.expiresAt.getTime() < Date.now()) {
+    throw conflict('Cette invitation a expiré.');
   }
 
-  if (invitation.expiresAt.getTime() < Date.now()) {
-    throw conflict('Cette invitation a expiré.');
+  if (invitation.status !== 'pending') {
+    throw conflict('Cette invitation n’est plus valable.');
   }
 }
 
@@ -720,7 +724,9 @@ function toInvitationDto(row: InvitationRow): TableInvitationDto {
     id: row.id,
     tableId: row.tableId,
     tableTitle: row.table.title,
-    email: row.email,
+    // Seules les invitations ouvertes sont montrees, et elles gardent leur
+    // adresse : elle n'est effacee qu'a la cloture ou a l'expiration.
+    email: row.email ?? '',
     status: row.status,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),

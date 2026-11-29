@@ -14,15 +14,15 @@
     <main>
       <header>
         <h1>Politique de confidentialité</h1>
-        <p class="date">Questbook — en vigueur depuis le 21 septembre 2026</p>
+        <p class="date">Questbook — en vigueur depuis le 30 novembre 2026</p>
       </header>
 
       <p>
         Questbook est un compagnon de jeu de rôle sur table. Il tient vos
         investigateurs, vos tables et vos séances, et permet à plusieurs
         personnes de jouer ensemble. Cela suppose un compte, et donc quelques
-        données. Cette page dit lesquelles, pourquoi, et ce qu'il advient
-        d'elles.
+        données. Cette page dit lesquelles, pourquoi, qui peut les lire, et ce
+        qu'il advient d'elles.
       </p>
 
       <h2>Qui est responsable</h2>
@@ -48,33 +48,63 @@
           <tbody>
             <tr>
               <td>
-                Identifiant de compte Google, adresse e-mail, nom, adresse de
-                la photo de profil, langue
+                Avec Google : votre identifiant de compte Google, votre adresse
+                e-mail, votre nom, l'adresse de votre photo de profil, votre
+                langue
               </td>
               <td>Votre connexion Google</td>
               <td>
                 Reconnaître votre compte, vous afficher aux autres joueurs de
-                vos tables, vous inviter par votre adresse
+                vos tables
               </td>
               <td>Exécution du service que vous demandez</td>
             </tr>
             <tr>
               <td>
-                Vos investigateurs, vos tables, vos séances et vos réponses,
-                les plateaux, les personnages non-joueurs, vos notes et vos
-                achats
+                Avec Apple : votre identifiant Apple, l'adresse e-mail que vous
+                choisissez de partager — souvent une adresse de relais créée
+                par Apple, parfois aucune — et le nom saisi à la première
+                connexion
+              </td>
+              <td>Votre connexion Apple</td>
+              <td>Les mêmes</td>
+              <td>Exécution du service que vous demandez</td>
+            </tr>
+            <tr>
+              <td>
+                Vos investigateurs ; vos tables ; vos séances, leur date, leur
+                lieu et vos réponses ; les personnages non-joueurs et les
+                indices que vous préparez ; les plateaux ; ce que vous obtenez
+                dans la boutique et les codes que vous y utilisez
               </td>
               <td>Ce que vous créez dans l'application</td>
               <td>
-                Être là au lancement suivant, et sur vos autres appareils
+                Être là au lancement suivant, sur vos autres appareils, et chez
+                les joueurs de vos tables
               </td>
               <td>Exécution du service que vous demandez</td>
             </tr>
             <tr>
-              <td>Un identifiant d'appareil pour les notifications</td>
+              <td>
+                La date à laquelle vous avez accepté les conditions
+                d'utilisation et cette politique, et leurs versions
+              </td>
+              <td>Votre accord, dans l'application</td>
+              <td>
+                Savoir quel texte vous avez accepté, et vous soumettre le
+                suivant
+              </td>
+              <td>Exécution du service que vous demandez</td>
+            </tr>
+            <tr>
+              <td>
+                Un identifiant d'appareil pour les notifications, et
+                l'historique des notifications reçues
+              </td>
               <td>Votre appareil, via Firebase Cloud Messaging</td>
               <td>
-                Vous prévenir d'une invitation ou d'une séance proposée
+                Vous prévenir d'une invitation, d'une séance proposée ou d'une
+                réponse
               </td>
               <td>Exécution du service que vous demandez</td>
             </tr>
@@ -85,6 +115,23 @@
                 Vous éviter de vous reconnecter à chaque ouverture
               </td>
               <td>Exécution du service que vous demandez</td>
+            </tr>
+            <tr>
+              <td>
+                Les signalements que vous déposez ou qui vous visent : ce qui
+                est reproché, et une copie du contenu signalé tel qu'il était ;
+                les joueurs que vous bloquez ; une éventuelle suspension de
+                votre compte, avec son motif et sa durée
+              </td>
+              <td>Vous, les autres joueurs, l'équipe de Questbook</td>
+              <td>
+                Protéger les joueurs, examiner les signalements, faire
+                respecter les conditions d'utilisation
+              </td>
+              <td>
+                Intérêt légitime à garder un service sûr, et obligation de
+                modération
+              </td>
             </tr>
             <tr>
               <td>
@@ -101,31 +148,90 @@
       </div>
 
       <p>
-        Ces journaux sont volontairement amputés de ce qui n'a rien à y faire :
-        l'en-tête d'authentification est supprimé avant écriture, et les jetons
-        contenus dans les liens d'invitation y sont remplacés par une mention
-        neutre. Ils sont conservés dans un tampon de taille limitée : passé
-        cette taille, les plus anciens sont effacés par les plus récents. Rien
-        n'en est archivé ailleurs.
+        Les notes que le maître du jeu prend pendant une séance ne quittent pas
+        son appareil : le serveur ne les reçoit jamais.
+      </p>
+
+      <p>
+        Les journaux techniques sont volontairement amputés de ce qui n'a rien
+        à y faire : l'en-tête d'authentification est supprimé avant écriture,
+        et les jetons contenus dans les liens d'invitation et de projection y
+        sont remplacés par une mention neutre. Ils sont conservés dans un
+        tampon de taille limitée : passé cette taille, les plus anciens sont
+        effacés par les plus récents. Rien n'en est archivé ailleurs.
       </p>
 
       <h3>Quand vous invitez quelqu'un</h3>
       <p>
-        Inviter un joueur à votre table demande son adresse e-mail. Cette
-        adresse est enregistrée le temps que l'invitation vive, et sert à lui
-        envoyer un message. Si cette personne ne possède pas de compte
-        Questbook, son adresse n'en crée pas un pour autant : elle reste une
-        invitation en attente, que vous pouvez retirer, et que la personne
-        concernée peut nous demander d'effacer.
+        Inviter un joueur à votre table demande son adresse e-mail, qui sert à
+        lui envoyer le lien. Elle n'est gardée que le temps de l'invitation :
+        <strong>elle est effacée dès que l'invitation est acceptée, déclinée ou
+        retirée</strong>, et au plus tard le lendemain de son expiration, quatorze
+        jours après l'envoi. Si cette personne ne possède pas de compte
+        Questbook, son adresse n'en crée pas un pour autant.
+      </p>
+
+      <h3>Quand le maître du jeu projette le plateau</h3>
+      <p>
+        Le maître du jeu peut afficher le plateau d'une séance sur un écran de
+        la salle, par un lien qui s'ouvre sans compte. Qui tient ce lien voit
+        le titre de la séance, la carte et les pions — leur forme, leur place,
+        leur illustration — et rien d'autre : ni les noms des joueurs, ni les
+        personnages que les pions représentent. Le lien ne s'ouvre que pendant
+        la séance, et le maître du jeu peut l'arrêter ou le remplacer à tout
+        moment.
+      </p>
+
+      <h2>Ce que l'équipe de Questbook peut consulter</h2>
+      <p>
+        Un outil d'administration, réservé à l'équipe de NextUs, sert à
+        examiner les signalements, à répondre aux demandes adressées au
+        support et à gérer le catalogue de la boutique. Il n'est pas accessible
+        depuis Internet, et chaque personne qui y entre a son propre compte,
+        protégé par un mot de passe et un code à usage unique.
+      </p>
+      <p>Pour un compte donné, il affiche :</p>
+      <ul>
+        <li>
+          son adresse e-mail, son pseudo, sa date de création et une
+          éventuelle suspension ;
+        </li>
+        <li>
+          ses tables — leur titre, son rôle, le nombre de joueurs — et ses
+          séances — leur titre, leur date, sa réponse ;
+        </li>
+        <li>le nom et la profession de ses investigateurs ;</li>
+        <li>ce qu'il a obtenu dans la boutique ;</li>
+        <li>
+          les signalements qui le visent, avec la copie du contenu signalé.
+        </li>
+      </ul>
+      <p>
+        Il n'affiche ni le lieu des séances, ni les personnages non-joueurs, ni
+        les indices, ni les plateaux. Il donne aussi le nombre d'inscriptions
+        par jour, sans nommer personne.
+      </p>
+      <p>
+        L'équipe peut avertir un compte, le suspendre pour une durée déterminée
+        ou indéterminée, ou le fermer, ce qui efface ses données comme le ferait
+        sa suppression. Ces décisions sont prises par une personne, jamais par
+        un automate, et se contestent en écrivant au support.
+      </p>
+      <p>
+        <strong>Chaque action de l'équipe est journalisée</strong> : qui, quoi,
+        quand, et sur quel compte. Ce journal désigne un compte par un
+        identifiant technique, jamais par son adresse ni par son nom. Il est
+        conservé un an, puis effacé.
       </p>
 
       <h2>Ce que Questbook ne fait pas</h2>
       <ul>
         <li>Aucune publicité, et aucune régie publicitaire embarquée.</li>
         <li>
-          Aucune mesure d'audience ni outil d'analyse comportementale : le seul
-          composant Google présent dans l'application sert à recevoir les
-          notifications.
+          Aucune mesure d'audience ni outil d'analyse comportementale. Les
+          composants Google présents dans l'application servent à la
+          connexion, aux notifications et au téléchargement des polices de
+          caractères, et à rien d'autre.
         </li>
         <li>Aucun profilage, aucune décision automatisée vous concernant.</li>
         <li>
@@ -139,7 +245,7 @@
 
       <h2>Qui d'autre y a accès</h2>
       <p>
-        Trois prestataires interviennent, chacun pour une tâche précise, et
+        Quatre prestataires interviennent, chacun pour une tâche précise, et
         aucun n'est autorisé à en faire autre chose :
       </p>
       <div class="tableau">
@@ -154,16 +260,36 @@
           <tbody>
             <tr>
               <td>Google</td>
-              <td>Connexion au compte et notifications</td>
               <td>
-                Votre identité Google, et l'identifiant d'appareil des
-                notifications
+                Connexion avec un compte Google, notifications, et polices de
+                caractères que l'application télécharge à sa première ouverture
+              </td>
+              <td>
+                Votre identité Google si vous vous connectez ainsi,
+                l'identifiant d'appareil des notifications, et l'adresse IP de
+                l'appareil qui télécharge les polices
+              </td>
+            </tr>
+            <tr>
+              <td>Apple</td>
+              <td>
+                Connexion avec un compte Apple, et acheminement des
+                notifications vers un iPhone
+              </td>
+              <td>
+                Votre identité Apple si vous vous connectez ainsi, et
+                l'identifiant d'appareil des notifications
               </td>
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Envoi des e-mails d'invitation</td>
-              <td>L'adresse du destinataire et le contenu du message</td>
+              <td>
+                Envoi des e-mails d'invitation, et des signalements au support
+              </td>
+              <td>
+                L'adresse du destinataire et le contenu du message — pour un
+                signalement, ce qui est reproché et la copie du contenu visé
+              </td>
             </tr>
             <tr>
               <td>OVH</td>
@@ -177,18 +303,69 @@
         </table>
       </div>
       <p>
-        Google et Resend étant établis aux États-Unis, les transferts vers ces
-        deux prestataires s'appuient sur les garanties prévues par le règlement
-        européen, à savoir les clauses contractuelles types de la Commission et
-        leur certification au cadre de protection des données UE–États-Unis.
+        Google, Apple et Resend étant établis aux États-Unis, les transferts
+        vers ces prestataires s'appuient sur les garanties prévues par le
+        règlement européen, à savoir les clauses contractuelles types de la
+        Commission et leur certification au cadre de protection des données
+        UE–États-Unis.
       </p>
 
       <h2>Combien de temps</h2>
+      <div class="tableau">
+        <table>
+          <thead>
+            <tr>
+              <th>Données</th>
+              <th>Durée</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Votre compte et ce que vous y avez créé</td>
+              <td>Tant que le compte existe</td>
+            </tr>
+            <tr>
+              <td>L'adresse d'une personne invitée</td>
+              <td>
+                Jusqu'à la réponse, au retrait ou à l'expiration de
+                l'invitation
+              </td>
+            </tr>
+            <tr>
+              <td>Un signalement, dans Questbook</td>
+              <td>
+                Tant que les deux comptes concernés existent : il disparaît
+                avec l'un comme avec l'autre
+              </td>
+            </tr>
+            <tr>
+              <td>Sa copie envoyée au support par e-mail</td>
+              <td>Un an</td>
+            </tr>
+            <tr>
+              <td>Le journal des actions de l'équipe</td>
+              <td>Un an</td>
+            </tr>
+            <tr>
+              <td>Les jetons de session</td>
+              <td>Trente jours au plus, puis ils expirent d'office</td>
+            </tr>
+            <tr>
+              <td>Les journaux techniques</td>
+              <td>
+                Le temps que le tampon se remplisse, comme décrit plus haut
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p>
-        Vos données vivent aussi longtemps que votre compte. Vous le supprimez,
-        elles disparaissent — immédiatement et sans copie de courtoisie. Les
-        journaux techniques, eux, s'effacent d'eux-mêmes comme décrit plus
-        haut, et les jetons de session expirent d'office.
+        Vous supprimez votre compte, vos données disparaissent —
+        immédiatement, et sans copie de courtoisie. Seules deux traces lui
+        survivent, pour un an au plus : les lignes du journal de l'équipe, qui
+        ne désignent votre compte que par un identifiant devenu orphelin, et
+        les e-mails de signalement que le support a reçus à votre sujet ou de
+        votre part.
       </p>
 
       <h2>Vos droits</h2>
@@ -201,6 +378,11 @@
         autres, écrivez à
         <a href="mailto:support@nextuscorp.com">support@nextuscorp.com</a> ;
         nous répondons sous un mois.
+      </p>
+      <p>
+        Un compte suspendu ne peut plus agir dans l'application, pas même se
+        supprimer : pendant une suspension, la suppression du compte se demande
+        au support, qui l'exécute.
       </p>
       <p>
         Si notre réponse ne vous satisfait pas, vous pouvez saisir la
@@ -242,15 +424,16 @@
 
       <h2>Si cette politique change</h2>
       <p>
-        Toute modification sera publiée sur cette page, avec sa date. Un
-        changement qui toucherait à ce que nous collectons ou à qui y a accès
-        vous sera signalé dans l'application avant d'entrer en vigueur.
+        Toute modification sera publiée sur cette page, avec sa date. À
+        l'ouverture suivante, l'application vous dit ce qui a changé et vous
+        demande d'accepter la nouvelle version avant de continuer.
       </p>
 
       <footer>
         <p>
           NextUs — Questbook ·
           <a href="mailto:support@nextuscorp.com">support@nextuscorp.com</a> ·
+          <a href="/conditions-utilisation">Conditions d'utilisation</a> ·
           <a href="/suppression-du-compte">Supprimer son compte</a>
         </p>
       </footer>

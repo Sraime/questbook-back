@@ -10,8 +10,8 @@
 /// Une faute corrigee ne merite pas de nouvelle version : redemander l'accord
 /// a tout le monde pour une virgule userait le geste.
 export const legalVersions = {
-  terms: '2026-09-22',
-  privacy: '2026-09-21',
+  terms: '2026-11-30',
+  privacy: '2026-11-30',
 } as const;
 
 export type LegalDocument = keyof typeof legalVersions;
