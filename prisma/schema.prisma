@@ -30,6 +30,12 @@ model User {
   /// l'adresse a laquelle il a ete envoye.
   email       String?  @unique
   displayName String?  @map("display_name")
+  /// Quand le joueur a choisi son pseudo, ou garde celui que son fournisseur
+  /// proposait. Nul pour un compte neuf : le nom que Google transmet est
+  /// souvent le vrai nom, et c'est lui que verraient les autres tables si
+  /// l'app ne demandait rien. Les comptes anterieurs a la question ont ete
+  /// marques par leur migration, puisqu'ils jouaient deja sous ce nom.
+  displayNameChosenAt DateTime? @map("display_name_chosen_at")
   pictureUrl  String?  @map("picture_url")
   locale      String?
   createdAt   DateTime @default(now()) @map("created_at")

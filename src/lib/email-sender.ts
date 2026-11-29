@@ -16,9 +16,14 @@ export interface EmailSender {
 /// Resend's REST API is called directly rather than through their SDK: one
 /// `fetch` against a documented endpoint is less to carry than a dependency,
 /// and this codebase deliberately keeps its dependency list short.
+///
+/// `replyTo` matters to filters as much as to people: a message nobody can
+/// answer is one of the marks of phishing. Empty means no header at all,
+/// rather than one pointing at a mailbox that does not exist.
 export function createResendEmailSender(options: {
   apiKey: string;
   from: string;
+  replyTo: string;
   logger: FastifyBaseLogger;
 }): EmailSender {
   return {
@@ -31,6 +36,7 @@ export function createResendEmailSender(options: {
         },
         body: JSON.stringify({
           from: options.from,
+          ...(options.replyTo ? { reply_to: options.replyTo } : {}),
           to: [message.to],
           subject: message.subject,
           html: message.html,

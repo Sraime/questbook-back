@@ -16,6 +16,8 @@ import {
 export interface TableRoutesOptions {
   publicBaseUrl: string;
   invitationTtlDays: number;
+  /// What the invitation's footer offers to write to. Empty: nothing.
+  contactEmail: string;
 }
 
 const tableRoutes: FastifyPluginAsync<TableRoutesOptions> = async (

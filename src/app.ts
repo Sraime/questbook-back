@@ -147,6 +147,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(messagingPlugin, {
     resendApiKey: env.RESEND_API_KEY,
     emailFrom: env.EMAIL_FROM,
+    emailReplyTo: env.EMAIL_REPLY_TO,
     firebaseProjectId: env.FIREBASE_PROJECT_ID,
     firebaseClientEmail: env.FIREBASE_CLIENT_EMAIL,
     firebasePrivateKey: env.FIREBASE_PRIVATE_KEY,
@@ -162,6 +163,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   const tableOptions = {
     publicBaseUrl: env.PUBLIC_BASE_URL,
     invitationTtlDays: env.INVITATION_TTL_DAYS,
+    contactEmail: env.EMAIL_REPLY_TO,
   };
 
   await app.register(authRoutes, { prefix: '/api/v1/auth' });

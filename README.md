@@ -1004,6 +1004,20 @@ Une faute corrigée ne mérite pas de nouvelle version : redemander son accord
 qu'un changement de fond sera « soumis dans l'application avant d'entrer en
 vigueur » : c'est ce mécanisme qui tient la promesse.
 
+#### Le pseudo, demandé à la création du compte
+
+Un compte neuf reçoit le nom que transmet son fournisseur — chez Google, le
+plus souvent le prénom et le nom réels —, et c'est lui que les autres tables
+lisaient. Le profil porte donc `needsDisplayName`, vrai tant que
+`display_name_chosen_at` est nul : l'app demande le pseudo juste après
+l'accord aux textes, en proposant ce nom. `PATCH /auth/me` répond à la
+question, y compris pour garder le nom proposé.
+
+Les comptes antérieurs ont été marqués par leur migration : ils jouaient
+déjà sous ce nom, et personne ne leur redemande rien. Une app qui ne
+connaît pas le champ l'ignore, et le pseudo reste celui du fournisseur,
+comme avant.
+
 ### Personnages
 
 | Méthode  | Route                | Description                                          |
@@ -1918,6 +1932,7 @@ de vrai :
    ```
    RESEND_API_KEY=re_xxxxxxxx
    EMAIL_FROM=Questbook <invitations@questbook.nextuscorp.com>
+   EMAIL_REPLY_TO=support@nextuscorp.com
    REPORTS_EMAIL_TO=support@nextuscorp.com
    ```
 
@@ -1925,6 +1940,44 @@ de vrai :
 par défaut, ce qui n'empêche rien d'être enregistré — mais en production,
 laisser ce champ vide voudrait dire qu'un contenu signalé n'atteint personne,
 alors qu'Apple attend qu'il disparaisse sous 24 h.
+
+#### Ne pas finir dans les spams
+
+Une invitation a déjà atterri dans les spams d'un destinataire, alors que SPF
+et DKIM passaient. L'authentification n'était pas en cause : c'est la **forme**
+du message qui ressemblait à un hameçonnage — un inconnu qui écrit à quelqu'un
+qui n'a rien demandé, un seul bouton vers un lien porteur d'un jeton, personne
+à qui répondre. D'où trois choses, à ne pas défaire :
+
+- **Le pied de page** de `renderInvitationEmail`, en HTML comme en texte : qui
+  envoie, pourquoi on reçoit ce message, quoi faire si on ne l'attendait pas,
+  et le lien vers la politique de confidentialité.
+- **`EMAIL_REPLY_TO`**, une boîte qui existe vraiment : envoyée à Resend en
+  `reply_to`, et donnée dans le pied de page. Vide, il n'y a ni en-tête ni
+  phrase qui invite à répondre, plutôt qu'une adresse morte.
+- **DMARC sur le sous-domaine**, publié chez OVH en `TXT` sur
+  `_dmarc.questbook.nextuscorp.com` :
+
+  ```
+  v=DMARC1; p=none; rua=mailto:support@nextuscorp.com
+  ```
+
+  Sans lui, c'est le `p=none` de `nextuscorp.com`, sans adresse de rapport,
+  qui s'applique : personne ne sait ce que les boîtes de réception en pensent.
+  Les rapports agrégés arrivent par e-mail, en XML. Passer à `p=quarantine`
+  une fois qu'ils ne montrent plus que des envois de Resend alignés.
+
+**Google Postmaster Tools** suit `questbook.nextuscorp.com` depuis le 29
+novembre 2026. La vérification porte sur le domaine parent : c'est le `TXT
+google-site-verification=…` de **`nextuscorp.com`** qui la tient, et Postmaster
+étend un domaine vérifié à ses sous-domaines. **Ne pas retirer cet
+enregistrement** : Google le revérifie périodiquement, et un domaine qui
+échoue disparaît du tableau de bord. Les graphiques affichent « Données
+insuffisantes » tant que le volume vers Gmail reste faible ; ce n'est pas une
+panne.
+
+Pour vérifier un envoi : inviter une boîte Gmail, puis *Afficher l'original*.
+SPF, DKIM et DMARC doivent tous trois être à `PASS`.
 
 ### Notifications push (Firebase)
 
