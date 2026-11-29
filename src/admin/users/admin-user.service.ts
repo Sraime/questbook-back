@@ -443,7 +443,7 @@ export class AdminUserService {
       action: 'user.delete',
       targetType: 'user',
       targetId: id,
-      details: { email: user.email, ownedTables: user._count.ownedTables },
+      details: { ownedTables: user._count.ownedTables },
     });
 
     await this.prisma.user.delete({ where: { id } });

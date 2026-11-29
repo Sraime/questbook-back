@@ -466,6 +466,26 @@ autant qu'une réussite, et c'est même la plus intéressante des deux. Aucun
 secret n'y entre, et un test lit toutes les lignes que la connexion peut
 produire pour s'en assurer.
 
+**Aucune adresse ni aucun nom non plus**, seulement l'identifiant du compte
+visé. Une ligne survit au compte qu'elle désigne, et la politique de
+confidentialité promet qu'une suppression ne laisse rien qui dise qui c'était.
+**Le journal se garde un an** (`auditRetentionDays`), la durée que la politique
+annonce : changer l'un, c'est changer l'autre.
+
+#### La purge quotidienne
+
+`src/lib/housekeeping.ts` efface ce que la politique de confidentialité promet
+d'effacer avec le temps, et qu'aucune requête ne viendrait toucher :
+
+- les lignes d'audit de plus d'un an ;
+- l'adresse des invitations expirées, qui passent en `expired`. Celles qu'on
+  accepte, décline ou retire la perdent déjà à ce moment-là.
+
+Elle tourne dans le processus de l'API, au démarrage puis toutes les
+vingt-quatre heures, et c'est `index.ts` qui la lance, pas `buildApp` : les
+tests construisent l'application des centaines de fois. Idempotente, elle peut
+tourner dans deux processus à la fois sans dommage.
+
 ### La file des signalements
 
 | Méthode | Route                        | Description                              |
@@ -1656,6 +1676,11 @@ Garde-fous :
   comptes qui échangent le même code au même instant, un seul entre. Le même
   compte qui le rouvre reçoit la table (`200`), pour qu'un second clic ou une
   requête rejouée ne soit pas une erreur.
+- **L'adresse ne survit pas à l'invitation.** Elle n'a servi qu'à envoyer le
+  lien : acceptée, déclinée ou retirée, l'invitation la perd aussitôt, et la
+  purge quotidienne l'efface d'une invitation expirée. La ligne reste, sans
+  elle, pour que le même compte qui rouvre son lien reçoive encore sa table.
+  Réinviter la même adresse crée donc une nouvelle ligne.
 - **Le code n'est pas gâché** par un compte déjà à la table — typiquement le
   MJ qui teste son propre lien : `409`, et l'invitation reste en attente.
 - **Blocages.** Un blocage, dans un sens ou dans l'autre, avec quiconque est

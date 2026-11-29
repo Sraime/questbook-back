@@ -215,7 +215,12 @@ model TableMember {
 model TableInvitation {
   id            String    @id @default(uuid())
   tableId       String    @map("table_id")
-  email         String
+  /// L'adresse ne vit que le temps de l'invitation : effacee des qu'elle est
+  /// acceptee, declinee ou retiree, et par la purge quotidienne une fois
+  /// expiree. La politique de confidentialite le promet. La ligne, elle,
+  /// reste : un code rouvert par le compte qui l'a echange doit encore
+  /// repondre que c'est fait.
+  email         String?
   /// The account the address belongs to while the invitation waits, so it
   /// shows up in that account's app. Once redeemed, the account that spent
   /// the code, which may be another one.
@@ -891,7 +896,9 @@ model AdminSession {
 /// qu'elle journalise, comme le font deja les notifications — un journal ecrit
 /// apres coup manque precisement les cas ou il servirait.
 ///
-/// Rien n'efface ces lignes, et aucune route ne les modifie.
+/// Aucune route ne modifie ces lignes. Seule la purge quotidienne de
+/// `housekeeping.ts` les efface, passe un an : c'est la duree que la politique
+/// de confidentialite annonce.
 model AdminAuditEntry {
   id String @id @default(uuid())
 
