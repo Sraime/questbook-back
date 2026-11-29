@@ -9,6 +9,7 @@ import {
   type AssetKind,
 } from '../../modules/assets/asset.image.js';
 import { recordAudit } from '../audit.js';
+import { newShelf, shelfChange } from '../shelf.js';
 import type { CreateAssetInput, UpdateAssetInput } from './admin-asset.schemas.js';
 
 /// Un article `asset` de la boutique, et l'asset qu'il vend.
@@ -83,6 +84,7 @@ export class AdminAssetService {
 
   async create(adminId: string, input: CreateAssetInput): Promise<AdminAsset> {
     const image = decodeImage(input.image, input.kind);
+    const shelf = newShelf(input);
     const key = await this.freeKey(input.name);
     const last = await this.prisma.shopItem.aggregate({ _max: { sortOrder: true } });
 
@@ -110,8 +112,7 @@ export class AdminAssetService {
           priceCents: 0,
           imageKey: 'asset',
           assetKey: key,
-          available: input.available,
-          pinned: input.pinned,
+          ...shelf,
           sortOrder: (last._max.sortOrder ?? 0) + 1,
         },
       });
@@ -125,8 +126,7 @@ export class AdminAssetService {
           key,
           name: input.name,
           kind: input.kind,
-          available: input.available,
-          pinned: input.pinned,
+          ...shelf,
         },
       });
 
@@ -161,6 +161,7 @@ export class AdminAssetService {
     }
 
     const image = input.image === undefined ? null : decodeImage(input.image, kind);
+    const shelf = shelfChange(item, input);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.shopItem.update({
@@ -168,8 +169,7 @@ export class AdminAssetService {
         data: {
           ...(input.name !== undefined ? { title: input.name } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.available !== undefined ? { available: input.available } : {}),
-          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...shelf,
         },
       });
 
@@ -199,8 +199,7 @@ export class AdminAssetService {
         targetId: itemId,
         details: {
           fields: Object.keys(input),
-          ...(input.available !== undefined ? { available: input.available } : {}),
-          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...shelf,
         },
       });
     });

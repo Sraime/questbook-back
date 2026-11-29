@@ -169,11 +169,11 @@ describe('browsing the shop', () => {
   });
 
   it('hides a withdrawn article, unless the caller owns it', async () => {
-    const owned = await insertItem({ title: 'Ancienne goule', available: false, pinned: true });
-    await insertItem({ title: 'Ancien spectre', available: false, pinned: true });
+    const owned = await insertItem({ title: 'Ancienne goule', available: false });
+    await insertItem({ title: 'Ancien spectre', available: false });
     await prisma.shopItemOwnership.create({ data: { userId: user.userId, itemId: owned.id } });
 
-    const body = (await browse('')).json();
+    const body = (await browse('?category=token')).json();
     expect(titles(body)).toEqual(['Ancienne goule']);
     expect(body.items[0].owned).toBe(true);
   });
@@ -270,6 +270,31 @@ describe('pinning from the backoffice', () => {
       false,
     );
     expect((await browse('')).json().items).toEqual([]);
+  });
+
+  it('takes an article off the front shelf when it is withdrawn', async () => {
+    const item = await insertItem({ title: 'Le Grand Ancien', assetKey: 'grand_ancien', pinned: true });
+
+    const response = await patch(`/admin/assets/${item.id}`, { available: false });
+
+    expect(response.json()).toMatchObject({ available: false, pinned: false });
+    expect((await browse('')).json().items).toEqual([]);
+  });
+
+  it('refuses to pin an article that is not on sale', async () => {
+    const bundle = await insertItem({ title: 'Pack', type: 'bundle', assetKey: null, available: false });
+    const scenario = await insertScenario();
+    await insertItem({ title: scenario.title, type: 'scenario', assetKey: null, scenarioId: scenario.id, available: false });
+
+    expect((await patch(`/admin/bundles/${bundle.id}`, { pinned: true })).statusCode).toBe(400);
+    expect((await patch(`/admin/scenarios/${scenario.id}`, { pinned: true })).statusCode).toBe(400);
+    expect(
+      (await patch(`/admin/bundles/${bundle.id}`, { available: true, pinned: true })).json().pinned,
+    ).toBe(true);
+  });
+
+  it('cannot hold a withdrawn article on the front shelf, whatever writes it', async () => {
+    await expect(insertItem({ title: 'Goule', available: false, pinned: true })).rejects.toThrow();
   });
 
   it('gives back its article to a scenario that had none, when it is put on sale', async () => {
