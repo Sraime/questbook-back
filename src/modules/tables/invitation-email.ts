@@ -5,6 +5,11 @@ export interface InvitationEmailInput {
   tableTitle: string;
   inviterName: string;
   acceptUrl: string;
+  /// How long the link lives, which the footer promises.
+  ttlDays: number;
+  privacyUrl: string;
+  /// Empty when nobody reads the answers: the footer then does not ask for one.
+  contactEmail: string;
 }
 
 /// Escapes the values interpolated into the HTML body. A table title is
@@ -20,10 +25,23 @@ function escapeHtml(value: string): string {
 /// One message whoever receives it: the link no longer cares which account
 /// opens it, so there is nothing to tell an unknown mailbox that a known one
 /// would not need too.
+///
+/// The footer is there for spam filters as much as for people. A stranger
+/// writing to someone who asked for nothing, with a single button towards a
+/// tokened link, is the very shape of phishing: saying who sends it, why, and
+/// what to do if it was not expected is what a legitimate message does.
 export function renderInvitationEmail(input: InvitationEmailInput): EmailMessage {
   const title = escapeHtml(input.tableTitle);
   const inviter = escapeHtml(input.inviterName);
   const url = escapeHtml(input.acceptUrl);
+  const privacyUrl = escapeHtml(input.privacyUrl);
+  const contact = escapeHtml(input.contactEmail);
+
+  const why = `Tu reçois ce message parce que ${input.inviterName} a saisi ton adresse e-mail dans Questbook, une application de jeu de rôle sur table éditée par NextUs, pour t’inviter à sa table.`;
+  const unexpected = `Tu ne t’y attendais pas ? Ignore-le : aucun compte n’est créé, l’invitation expire d’elle-même dans ${input.ttlDays} jours, et ton adresse est alors effacée.`;
+  const answer = input.contactEmail
+    ? `Une question, un abus ? Réponds à ce message ou écris à ${input.contactEmail}.`
+    : null;
 
   return {
     to: input.to,
@@ -35,6 +53,12 @@ export function renderInvitationEmail(input: InvitationEmailInput): EmailMessage
       '',
       'Il t’emmène dans Questbook, ou vers le store pour l’installer si tu ne l’as pas encore.',
       'Ce lien est personnel et ne sert qu’une fois : une fois la table rejointe, il ne fonctionne plus.',
+      '',
+      '--',
+      why,
+      unexpected,
+      ...(answer ? [answer] : []),
+      `Politique de confidentialité : ${input.privacyUrl}`,
     ].join('\n'),
     html: `<!doctype html>
 <html lang="fr">
@@ -56,6 +80,29 @@ export function renderInvitationEmail(input: InvitationEmailInput): EmailMessage
       </p>
       <p style="margin:0;font-size:13px;color:#6b5c48;line-height:1.5">
         Ce lien est personnel et ne sert qu'une fois.
+      </p>
+    </div>
+    <div style="max-width:520px;margin:16px auto 0;font-size:12px;color:#6b5c48;line-height:1.5">
+      <p style="margin:0 0 8px">
+        Tu reçois ce message parce que <strong>${inviter}</strong> a saisi ton
+        adresse e-mail dans Questbook, une application de jeu de rôle sur table
+        éditée par NextUs, pour t'inviter à sa table.
+      </p>
+      <p style="margin:0 0 8px">
+        Tu ne t'y attendais pas ? Ignore-le : aucun compte n'est créé,
+        l'invitation expire d'elle-même dans ${input.ttlDays} jours, et ton
+        adresse est alors effacée.
+      </p>${
+        answer
+          ? `
+      <p style="margin:0 0 8px">
+        Une question, un abus ? Réponds à ce message ou écris à
+        <a href="mailto:${contact}" style="color:#6b5c48">${contact}</a>.
+      </p>`
+          : ''
+      }
+      <p style="margin:0">
+        <a href="${privacyUrl}" style="color:#6b5c48">Politique de confidentialité</a>
       </p>
     </div>
   </body>

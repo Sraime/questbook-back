@@ -109,7 +109,11 @@ export class TableService {
     private readonly prisma: PrismaClient,
     private readonly notifications: NotificationService,
     private readonly email: EmailSender,
-    private readonly options: { publicBaseUrl: string; invitationTtlDays: number },
+    private readonly options: {
+      publicBaseUrl: string;
+      invitationTtlDays: number;
+      contactEmail: string;
+    },
   ) {}
 
   // --- Tables ---
@@ -435,6 +439,9 @@ export class TableService {
           tableTitle: table.title,
           inviterName,
           acceptUrl,
+          ttlDays: this.options.invitationTtlDays,
+          privacyUrl: `${this.options.publicBaseUrl}/confidentialite`,
+          contactEmail: this.options.contactEmail,
         }),
       );
     } catch (error) {

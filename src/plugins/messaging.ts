@@ -22,6 +22,7 @@ declare module 'fastify' {
 export interface MessagingPluginOptions {
   resendApiKey: string;
   emailFrom: string;
+  emailReplyTo: string;
   firebaseProjectId: string;
   firebaseClientEmail: string;
   firebasePrivateKey: string;
@@ -40,6 +41,7 @@ async function messagingPlugin(
       ? createResendEmailSender({
           apiKey: options.resendApiKey,
           from: options.emailFrom,
+          replyTo: options.emailReplyTo,
           logger: app.log,
         })
       : createLoggingEmailSender(app.log));

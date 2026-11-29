@@ -156,6 +156,23 @@ describe('Invitations', () => {
     expect(notifications.json().notifications[0].type).toBe('table_invitation');
   });
 
+  it('says who sends it, why, and what to do if it was not expected', async () => {
+    const gm = await signIn(context, 'gm');
+    const table = await createTable(context, gm);
+
+    await invite(context, gm, table.id, 'inconnu@example.com');
+
+    const sent = context.email.lastTo('inconnu@example.com')!;
+    for (const body of [sent.text, sent.html]) {
+      expect(body).toContain('Tu reçois ce message parce que');
+      expect(body).toContain('NextUs');
+      expect(body).toContain('expire d');
+      expect(body).toContain('14 jours');
+      expect(body).toContain('support@example.com');
+      expect(body).toContain('/confidentialite');
+    }
+  });
+
   /// Ces textes ont dit « Google » pendant toute la vie de la connexion
   /// Google, et sont restes faux le jour ou Apple a ouvert une seconde porte.
   /// Rien ne les couvrait, d'ou ce qui suit : ce n'est pas la formulation
