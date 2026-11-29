@@ -149,6 +149,8 @@
       node.style.top = t.y * height - side / 2 + 'px';
       node.style.width = side + 'px';
       node.style.height = side + 'px';
+      // En degres, dans le sens des aiguilles d'une montre, comme dans l'app.
+      if (t.rotation) node.style.transform = 'rotate(' + t.rotation + 'deg)';
       tokenLayer.appendChild(node);
     });
   }
