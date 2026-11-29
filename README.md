@@ -1004,6 +1004,20 @@ Une faute corrigée ne mérite pas de nouvelle version : redemander son accord
 qu'un changement de fond sera « soumis dans l'application avant d'entrer en
 vigueur » : c'est ce mécanisme qui tient la promesse.
 
+#### Le pseudo, demandé à la création du compte
+
+Un compte neuf reçoit le nom que transmet son fournisseur — chez Google, le
+plus souvent le prénom et le nom réels —, et c'est lui que les autres tables
+lisaient. Le profil porte donc `needsDisplayName`, vrai tant que
+`display_name_chosen_at` est nul : l'app demande le pseudo juste après
+l'accord aux textes, en proposant ce nom. `PATCH /auth/me` répond à la
+question, y compris pour garder le nom proposé.
+
+Les comptes antérieurs ont été marqués par leur migration : ils jouaient
+déjà sous ce nom, et personne ne leur redemande rien. Une app qui ne
+connaît pas le champ l'ignore, et le pseudo reste celui du fournisseur,
+comme avant.
+
 ### Personnages
 
 | Méthode  | Route                | Description                                          |
