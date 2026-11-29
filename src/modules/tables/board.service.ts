@@ -14,8 +14,10 @@ export interface SessionBoardDto {
   updatedAt: string;
 }
 
-const toDto = (row: SessionBoard): SessionBoardDto => ({
-  sessionId: row.sessionId,
+/// The id is the evening asked for, not the series the row is stored under:
+/// a listener compares it with the session it opened.
+const toDto = (sessionId: string, row: SessionBoard): SessionBoardDto => ({
+  sessionId,
   tokens: row.tokens,
   mapId: row.mapId,
   revision: row.revision,
@@ -29,6 +31,9 @@ const toDto = (row: SessionBoard): SessionBoardDto => ({
 /// master writes.** Unlike the non-player characters next door, whose reads
 /// are game-master-only — a board is meant to be seen, a prepared creature is
 /// meant not to be.
+///
+/// Le plateau est celui de la suite : une seance qui en poursuit une autre
+/// reprend la carte et les pions la ou on les avait laisses.
 export class BoardService {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -37,10 +42,10 @@ export class BoardService {
   /// placed anything. Telling them "not found" would look like a failure
   /// where there is simply nothing yet.
   async get(userId: string, sessionId: string): Promise<SessionBoardDto> {
-    await this.requireMemberOfSession(userId, sessionId);
+    const { seriesId } = await this.membership(userId, sessionId);
 
     const row = await this.prisma.sessionBoard.findUnique({
-      where: { sessionId },
+      where: { sessionId: seriesId },
     });
 
     if (!row) {
@@ -53,7 +58,7 @@ export class BoardService {
       };
     }
 
-    return toDto(row);
+    return toDto(sessionId, row);
   }
 
   /// Replaces the whole board, and does not merge.
@@ -67,12 +72,12 @@ export class BoardService {
     sessionId: string,
     input: ReplaceBoardInput,
   ): Promise<SessionBoardDto> {
-    await this.requireGameMasterOfSession(userId, sessionId);
+    const seriesId = await this.requireGameMasterOfSession(userId, sessionId);
 
     const row = await this.prisma.sessionBoard.upsert({
-      where: { sessionId },
+      where: { sessionId: seriesId },
       create: {
-        sessionId,
+        sessionId: seriesId,
         tokens: input.tokens,
         mapId: input.mapId ?? null,
         revision: 1,
@@ -84,19 +89,22 @@ export class BoardService {
       },
     });
 
-    return toDto(row);
+    return toDto(sessionId, row);
   }
 
   /// Which table an account must belong to in order to see this board — and
   /// whether the account is its game master. Read once here so the WebSocket
   /// handshake can authorise a listener without repeating the query.
+  ///
+  /// 404 rather than 403 for a session the caller cannot see, like everywhere
+  /// else: a caller must not be able to probe which ids exist.
   async membership(
     userId: string,
     sessionId: string,
-  ): Promise<{ tableId: string; isGameMaster: boolean }> {
+  ): Promise<{ tableId: string; seriesId: string; isGameMaster: boolean }> {
     const session = await this.prisma.gameSession.findUnique({
       where: { id: sessionId },
-      select: { tableId: true },
+      select: { tableId: true, seriesId: true },
     });
 
     if (!session) {
@@ -104,25 +112,16 @@ export class BoardService {
     }
 
     const role = await requireMembership(this.prisma, userId, session.tableId);
-    return { tableId: session.tableId, isGameMaster: role === 'gm' };
-  }
-
-  /// 404 rather than 403 for a session the caller cannot see, like everywhere
-  /// else: a caller must not be able to probe which ids exist.
-  private async requireMemberOfSession(
-    userId: string,
-    sessionId: string,
-  ): Promise<void> {
-    await this.membership(userId, sessionId);
+    return { tableId: session.tableId, seriesId: session.seriesId, isGameMaster: role === 'gm' };
   }
 
   private async requireGameMasterOfSession(
     userId: string,
     sessionId: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const session = await this.prisma.gameSession.findUnique({
       where: { id: sessionId },
-      select: { tableId: true },
+      select: { tableId: true, seriesId: true },
     });
 
     if (!session) {
@@ -130,5 +129,6 @@ export class BoardService {
     }
 
     await requireGameMaster(this.prisma, userId, session.tableId);
+    return session.seriesId;
   }
 }

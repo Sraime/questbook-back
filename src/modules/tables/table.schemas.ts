@@ -45,6 +45,8 @@ const sessionCoreSchema = z.object({
 
 export const createSessionSchema = sessionCoreSchema.extend({
   scenarioId: idSchema.optional(),
+  /// Une seance passee de la table, dont la nouvelle reprend la suite.
+  continuesSessionId: idSchema.optional(),
 });
 
 export const patchSessionSchema = sessionCoreSchema
