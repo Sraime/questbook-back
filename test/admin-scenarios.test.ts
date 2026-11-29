@@ -432,7 +432,8 @@ describe('giving an adventure to an account', () => {
       'scenario.revoke',
     ]);
     expect(entries.every((entry) => entry.adminId === account.id)).toBe(true);
-    expect(JSON.parse(entries[0].details!)).toMatchObject({ email: player.email });
+    expect(JSON.parse(entries[0].details!)).toEqual({ userId: player.userId });
+    expect(entries.every((entry) => !entry.details!.includes(player.email))).toBe(true);
   });
 
   it('answers nothing without a session', async () => {

@@ -442,7 +442,7 @@ export class AdminScenarioService {
           action: 'scenario.grant',
           targetType: 'scenario',
           targetId: id,
-          details: { userId: user.id, email },
+          details: { userId: user.id },
         });
       });
     }
@@ -462,7 +462,7 @@ export class AdminScenarioService {
   async revoke(id: string, adminId: string, userId: string): Promise<AdminScenarioOwners> {
     const ownership = await this.prisma.scenarioOwnership.findUnique({
       where: { userId_scenarioId: { userId, scenarioId: id } },
-      select: { id: true, source: true, user: { select: { email: true } } },
+      select: { id: true, source: true },
     });
 
     if (!ownership) {
@@ -481,7 +481,7 @@ export class AdminScenarioService {
         action: 'scenario.revoke',
         targetType: 'scenario',
         targetId: id,
-        details: { userId, email: ownership.user.email },
+        details: { userId },
       });
     });
 

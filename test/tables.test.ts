@@ -516,6 +516,7 @@ describe('Invitations', () => {
     });
 
     expect(revoke.statusCode).toBe(204);
+    expect((await prisma.tableInvitation.findFirstOrThrow()).email).toBeNull();
 
     const pending = await context.app.inject({
       method: 'GET',
@@ -565,7 +566,7 @@ describe('Invitations', () => {
     expect(asPlayer.json().pendingInvitations).toEqual([]);
   });
 
-  it('re-invites a player who declined, rather than piling up rows', async () => {
+  it('re-invites a player who declined, the declined invitation keeping no address', async () => {
     const gm = await signIn(context, 'gm');
     const player = await signIn(context, 'player');
     const table = await createTable(context, gm);
@@ -578,11 +579,30 @@ describe('Invitations', () => {
       headers: player.authHeader,
     });
 
-    const token = await invite(context, gm, table.id, player.email);
-    expect(await prisma.tableInvitation.count()).toBe(1);
+    const declined = await prisma.tableInvitation.findUniqueOrThrow({ where: { id: invitationId } });
+    expect(declined.status).toBe('declined');
+    expect(declined.email).toBeNull();
 
+    const token = await invite(context, gm, table.id, player.email);
     const accept = await redeem(context, player, token);
     expect(accept.statusCode).toBe(200);
+  });
+
+  it('forgets the address once the invitation is accepted', async () => {
+    const gm = await signIn(context, 'gm');
+    const player = await signIn(context, 'player');
+    const table = await createTable(context, gm);
+    const token = await invite(context, gm, table.id, player.email);
+
+    await redeem(context, player, token);
+
+    const row = await prisma.tableInvitation.findFirstOrThrow();
+    expect(row.status).toBe('accepted');
+    expect(row.email).toBeNull();
+
+    // Le meme compte qui rouvre son lien obtient toujours sa table.
+    const again = await redeem(context, player, token);
+    expect(again.statusCode).toBe(200);
   });
 
   it('attaches a pending invitation once the mailbox creates an account', async () => {

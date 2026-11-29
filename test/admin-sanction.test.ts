@@ -413,10 +413,10 @@ describe('closing an account', () => {
     });
 
     expect(entry.targetId).toBe(gm.userId);
-    expect(JSON.parse(entry.details ?? '{}')).toMatchObject({
-      email: gm.email,
-      ownedTables: 1,
-    });
+    // L'identifiant suffit a relire le dossier ; l'adresse ne survit pas au
+    // compte, comme la politique de confidentialite le promet.
+    expect(JSON.parse(entry.details ?? '{}')).toEqual({ ownedTables: 1 });
+    expect(entry.details).not.toContain(gm.email);
   });
 
   it('answers 404 for an unknown account', async () => {
