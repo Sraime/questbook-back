@@ -92,9 +92,9 @@ export class ClueService {
     const session = await this.requireGameMasterOfSession(userId, sessionId);
 
     const [scenario, rows] = await Promise.all([
-      this.scenarioClues(session.scenarioId, sessionId),
+      this.scenarioClues(session.scenarioId, session.seriesId),
       this.prisma.sessionClue.findMany({
-        where: { sessionId },
+        where: { sessionId: session.seriesId },
         orderBy: { createdAt: 'asc' },
         include: { access: { select: { userId: true } } },
       }),
@@ -112,7 +112,7 @@ export class ClueService {
   async listForPlayer(userId: string, sessionId: string): Promise<PlayerClueDto[]> {
     const session = await this.prisma.gameSession.findUnique({
       where: { id: sessionId },
-      select: { tableId: true, scenarioId: true },
+      select: { tableId: true, scenarioId: true, seriesId: true },
     });
 
     if (!session) {
@@ -120,18 +120,21 @@ export class ClueService {
     }
 
     await requireMembership(this.prisma, userId, session.tableId);
+    const { seriesId } = session;
 
     // Scoped to the scenario the session declares *today*: detaching one takes
     // its clues back, and a permission left behind must not outlive it.
+    // Ce qu'un joueur a recu a une seance de la suite, il le garde aux
+    // suivantes : on ne reprend pas un telegramme entre deux soirees.
     const [own, fromCatalogue] = await Promise.all([
       this.prisma.sessionClueAccess.findMany({
-        where: { userId, clue: { sessionId } },
+        where: { userId, clue: { sessionId: seriesId } },
         orderBy: { grantedAt: 'asc' },
         include: { clue: true },
       }),
       session.scenarioId
         ? this.prisma.scenarioClueAccess.findMany({
-            where: { userId, sessionId, clue: { scenarioId: session.scenarioId } },
+            where: { userId, sessionId: seriesId, clue: { scenarioId: session.scenarioId } },
             orderBy: { grantedAt: 'asc' },
             include: { clue: true },
           })
@@ -169,11 +172,11 @@ export class ClueService {
     sessionId: string,
     input: CreateClueInput,
   ): Promise<SessionClueDto> {
-    await this.requireGameMasterOfSession(userId, sessionId);
+    const session = await this.requireGameMasterOfSession(userId, sessionId);
 
     const row = await this.prisma.sessionClue.create({
       data: {
-        sessionId,
+        sessionId: session.seriesId,
         title: input.title,
         kind: 'markdown',
         contentMarkdown: input.contentMarkdown ?? '',
@@ -191,7 +194,7 @@ export class ClueService {
     input: PatchClueInput,
   ): Promise<SessionClueDto> {
     const session = await this.requireGameMasterOfSession(userId, sessionId);
-    const existing = await this.requireOwnClue(session, sessionId, clueId);
+    const existing = await this.requireOwnClue(session, clueId);
 
     // The body of an image clue is not the game master's to rewrite: it comes
     // from the scenario, and there is no editor for it.
@@ -215,7 +218,7 @@ export class ClueService {
 
   async remove(userId: string, sessionId: string, clueId: string): Promise<void> {
     const session = await this.requireGameMasterOfSession(userId, sessionId);
-    await this.requireOwnClue(session, sessionId, clueId);
+    await this.requireOwnClue(session, clueId);
 
     await this.prisma.sessionClue.delete({ where: { id: clueId } });
   }
@@ -240,10 +243,16 @@ export class ClueService {
     const fromCatalogue = await this.scenarioClueOfSession(session, clueId);
 
     if (fromCatalogue) {
-      return this.setScenarioAccess(sessionId, fromCatalogue, wanted, session.scenarioUpdatedAt);
+      return this.setScenarioAccess(
+        session.seriesId,
+        sessionId,
+        fromCatalogue,
+        wanted,
+        session.scenarioUpdatedAt,
+      );
     }
 
-    await this.requireOwnClue(session, sessionId, clueId);
+    await this.requireOwnClue(session, clueId);
 
     // One transaction, because a half-applied sharing is worse than none: the
     // game master would read a list that does not match what the players see.
@@ -271,7 +280,9 @@ export class ClueService {
   /// The same gesture on the catalogue's side, where the session is part of the
   /// key: the same clue is handed out evening after evening, elsewhere, to
   /// other people, and none of that must leak from one table to the next.
+  /// Ce n'est pas la soiree qui fait la cle, c'est sa suite (`seriesId`).
   private async setScenarioAccess(
+    seriesId: string,
     sessionId: string,
     clue: ScenarioClue,
     wanted: string[],
@@ -283,22 +294,22 @@ export class ClueService {
       this.prisma.scenarioClueAccess.deleteMany({
         where:
           wanted.length > 0
-            ? { sessionId, clueId, userId: { notIn: wanted } }
-            : { sessionId, clueId },
+            ? { sessionId: seriesId, clueId, userId: { notIn: wanted } }
+            : { sessionId: seriesId, clueId },
       }),
       ...wanted.map((recipient) =>
         this.prisma.scenarioClueAccess.upsert({
           where: {
-            sessionId_clueId_userId: { sessionId, clueId, userId: recipient },
+            sessionId_clueId_userId: { sessionId: seriesId, clueId, userId: recipient },
           },
           update: {},
-          create: { sessionId, clueId, userId: recipient },
+          create: { sessionId: seriesId, clueId, userId: recipient },
         }),
       ),
     ]);
 
     const access = await this.prisma.scenarioClueAccess.findMany({
-      where: { sessionId, clueId },
+      where: { sessionId: seriesId, clueId },
       select: { userId: true },
     });
 
@@ -331,7 +342,12 @@ export class ClueService {
   ): Promise<SessionContext> {
     const session = await this.prisma.gameSession.findUnique({
       where: { id: sessionId },
-      select: { tableId: true, scenarioId: true, scenario: { select: { updatedAt: true } } },
+      select: {
+        tableId: true,
+        scenarioId: true,
+        seriesId: true,
+        scenario: { select: { updatedAt: true } },
+      },
     });
 
     if (!session) {
@@ -342,6 +358,7 @@ export class ClueService {
 
     return {
       tableId: session.tableId,
+      seriesId: session.seriesId,
       scenarioId: session.scenarioId,
       scenarioUpdatedAt: session.scenario?.updatedAt ?? new Date(0),
     };
@@ -349,7 +366,7 @@ export class ClueService {
 
   private async scenarioClues(
     scenarioId: string | null,
-    sessionId: string,
+    seriesId: string,
   ): Promise<{ clues: ScenarioClueRow[]; updatedAt: Date }> {
     if (!scenarioId) return { clues: [], updatedAt: new Date(0) };
 
@@ -360,7 +377,7 @@ export class ClueService {
         clues: {
           orderBy: { sortOrder: 'asc' },
           include: {
-            access: { where: { sessionId }, select: { userId: true } },
+            access: { where: { sessionId: seriesId }, select: { userId: true } },
           },
         },
       },
@@ -389,14 +406,10 @@ export class ClueService {
   /// A clue read from the scenario is a case of its own: it exists, the game
   /// master is looking straight at it, and answering «not found» would send him
   /// hunting for a bug. It is simply not his to rewrite.
-  private async requireOwnClue(
-    session: SessionContext,
-    sessionId: string,
-    clueId: string,
-  ): Promise<SessionClue> {
+  private async requireOwnClue(session: SessionContext, clueId: string): Promise<SessionClue> {
     const clue = await this.prisma.sessionClue.findUnique({ where: { id: clueId } });
 
-    if (clue && clue.sessionId === sessionId) return clue;
+    if (clue && clue.sessionId === session.seriesId) return clue;
 
     if (await this.scenarioClueOfSession(session, clueId)) {
       throw badRequest("A scenario's clue cannot be edited or removed");
@@ -408,6 +421,8 @@ export class ClueService {
 
 interface SessionContext {
   tableId: string;
+  /// Sous quel id les indices de la seance sont ranges : celui de sa suite.
+  seriesId: string;
   scenarioId: string | null;
   /// Falls back to the epoch when the session plays no scenario: nothing is
   /// read from the catalogue then, so no date is ever shown.

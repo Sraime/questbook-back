@@ -254,6 +254,8 @@ describe('correcting a scenario', () => {
     const table = await createTable(product, player);
     const session = await prisma.gameSession.create({
       data: {
+        id: 'seance',
+        seriesId: 'seance',
         tableId: table.id,
         title: 'Seance',
         startsAt: new Date(),

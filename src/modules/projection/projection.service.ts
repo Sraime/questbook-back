@@ -107,8 +107,15 @@ export class ProjectionService {
   }
 
   /// Le plateau brut ; c'est a l'appelant de le nettoyer avant de l'envoyer.
+  /// Celui de la suite, range sous l'id de sa premiere seance.
   async board(sessionId: string) {
-    const row = await this.prisma.sessionBoard.findUnique({ where: { sessionId } });
+    const session = await this.prisma.gameSession.findUniqueOrThrow({
+      where: { id: sessionId },
+      select: { seriesId: true },
+    });
+    const row = await this.prisma.sessionBoard.findUnique({
+      where: { sessionId: session.seriesId },
+    });
     return {
       sessionId,
       tokens: row?.tokens ?? '[]',

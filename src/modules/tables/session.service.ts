@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { conflict, forbidden, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import {
   readSharedCharacter,
   type CharacterDto,
@@ -63,6 +64,9 @@ export interface GameSessionDto {
   answersCloseAt: string;
   createdAt: string;
   updatedAt: string;
+  /// La suite de la seance : l'id de la premiere, le sien si elle ne poursuit
+  /// rien. Le MJ y range ce qu'il prepare, et l'app y range son plateau.
+  seriesId: string;
   scenarioId: string | null;
   /// Title of the linked scenario, when there is one. Members who do not own
   /// it still see the name of the evening; the full document stays behind
@@ -154,8 +158,20 @@ export class SessionService {
     input: CreateSessionInput,
   ): Promise<GameSessionDto> {
     await requireGameMaster(this.prisma, userId, tableId);
-    if (input.scenarioId) {
-      await this.scenarios.requireOwned(userId, input.scenarioId);
+
+    const previous = input.continuesSessionId
+      ? await this.requireContinuable(tableId, input.continuesSessionId)
+      : null;
+
+    // Une suite joue le scenario de sa suite : en annoncer un autre a sa
+    // creation le changerait pour toutes les seances d'avant, sans le dire.
+    if (previous && input.scenarioId !== undefined && input.scenarioId !== previous.scenarioId) {
+      throw badRequest('A continued session plays the scenario of its series');
+    }
+
+    const scenarioId = previous ? previous.scenarioId : (input.scenarioId ?? null);
+    if (!previous && scenarioId) {
+      await this.scenarios.requireOwned(userId, scenarioId);
     }
 
     const table = await this.prisma.gameTable.findUniqueOrThrow({
@@ -163,6 +179,7 @@ export class SessionService {
       select: { title: true },
     });
 
+    const id = randomUUID();
     const startsAt = new Date(input.startsAt);
     const audience = (await memberUserIds(this.prisma, tableId)).filter(
       (id) => id !== userId,
@@ -171,12 +188,14 @@ export class SessionService {
     const row = await this.prisma.$transaction(async (tx) => {
       const created = await tx.gameSession.create({
         data: {
+          id,
+          seriesId: previous?.seriesId ?? id,
           tableId,
           title: input.title,
           description: input.description ?? null,
           startsAt,
           location: input.location,
-          scenarioId: input.scenarioId ?? null,
+          scenarioId,
         },
         include: sessionInclude,
       });
@@ -269,8 +288,14 @@ export class SessionService {
         include: sessionInclude,
       });
 
+      // Le scenario est celui de la suite : le changer sur une seance le
+      // change sur toutes, et les indices partages s'en vont pour toutes.
       if (scenarioChanged) {
-        await tx.scenarioClueAccess.deleteMany({ where: { sessionId } });
+        await tx.gameSession.updateMany({
+          where: { seriesId: existing.seriesId, id: { not: sessionId } },
+          data: { scenarioId: input.scenarioId },
+        });
+        await tx.scenarioClueAccess.deleteMany({ where: { sessionId: existing.seriesId } });
       }
 
       await this.notifications.record(tx, drafts);
@@ -580,6 +605,32 @@ export class SessionService {
     return publicLabel(player);
   }
 
+  /// Une suite ne reprend qu'une seance de la meme table, qui a eu lieu : une
+  /// seance annulee n'a rien joue, une seance a venir n'a encore rien a
+  /// poursuivre. N'importe laquelle de la suite convient, puisqu'elles
+  /// partagent tout ; l'app ne propose que la plus recente.
+  private async requireContinuable(
+    tableId: string,
+    sessionId: string,
+  ): Promise<{ seriesId: string; scenarioId: string | null }> {
+    const previous = await this.prisma.gameSession.findUnique({
+      where: { id: sessionId },
+      select: { tableId: true, status: true, startsAt: true, seriesId: true, scenarioId: true },
+    });
+
+    if (!previous || previous.tableId !== tableId) {
+      throw notFound('Session not found');
+    }
+    if (previous.status === 'cancelled') {
+      throw conflict('A cancelled session cannot be continued');
+    }
+    if (previous.startsAt.getTime() > Date.now()) {
+      throw conflict('Only a session that has taken place can be continued');
+    }
+
+    return { seriesId: previous.seriesId, scenarioId: previous.scenarioId };
+  }
+
   /// Membership of the parent table is what grants access to a session, so the
   /// lookup and the guard always travel together. The role comes back with the
   /// session because the guard has already paid for it.
@@ -634,6 +685,7 @@ function toSessionDto(row: SessionWithRelations, viewerId: string): GameSessionD
     answersCloseAt: answersCloseAt(row).toISOString(),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    seriesId: row.seriesId,
     scenarioId: row.scenarioId,
     scenario: row.scenario,
     attendances,
