@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { tooManyRequests } from '../../lib/errors.js';
-import { redeemCouponSchema, shopItemIdParamsSchema } from './shop.schemas.js';
+import { browseShopSchema, redeemCouponSchema, shopItemIdParamsSchema } from './shop.schemas.js';
 import { ShopService } from './shop.service.js';
 
 const shopRoutes: FastifyPluginAsync = async (fastify) => {
@@ -13,6 +13,12 @@ const shopRoutes: FastifyPluginAsync = async (fastify) => {
   app.get('/items', async (request) => ({
     items: await service.list(request.user.sub),
   }));
+
+  // A shelf, paged. `/items` keeps answering with everything: the app reads
+  // the tokens an account owns there, and versions already released call it.
+  app.get('/catalogue', { schema: { querystring: browseShopSchema } }, async (request) =>
+    service.browse(request.user.sub, request.query),
+  );
 
   app.get(
     '/items/:id',

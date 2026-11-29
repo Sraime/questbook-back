@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { grantableSelect, grantItem } from './shop.grant.js';
+import type { BrowseShopQuery } from './shop.schemas.js';
 
 /// What a card in the shop shows: a picture, a title, a type and a price.
 /// `owned` is what makes the buy button disappear, so it travels with the
@@ -113,6 +114,60 @@ export class ShopService {
       ...item,
       owned: ownerships.length > 0,
     }));
+  }
+
+  /// One shelf of the shop, a page at a time: what is pinned, or one kind of
+  /// article, optionally narrowed by its title.
+  ///
+  /// Filtered and paged here rather than in SQL. The catalogue holds dozens
+  /// of articles, and two things a `where` cannot say cheaply are needed: a
+  /// map and a token are both `asset` articles, told apart only by the kind
+  /// of their hosted `Asset`; and a title is matched without accents, so
+  /// "clairiere" finds "Clairière".
+  async browse(userId: string, query: BrowseShopQuery): Promise<ShopPageDto> {
+    const visible = await this.list(userId);
+    const mapKeys =
+      query.category === 'map' || query.category === 'token'
+        ? new Set(
+            (
+              await this.prisma.asset.findMany({ where: { kind: 'map' }, select: { key: true } })
+            ).map((asset) => asset.key),
+          )
+        : new Set<string>();
+    const isMap = (item: ShopItemSummaryDto) =>
+      item.assetKey !== null && mapKeys.has(item.assetKey);
+
+    const pinned = new Set(
+      query.category === 'featured'
+        ? (
+            await this.prisma.shopItem.findMany({ where: { pinned: true }, select: { id: true } })
+          ).map((row) => row.id)
+        : [],
+    );
+
+    const inCategory = visible.filter((item) => {
+      switch (query.category) {
+        case 'featured':
+          return pinned.has(item.id);
+        case 'token':
+          return item.type === 'asset' && !isMap(item);
+        case 'map':
+          return item.type === 'asset' && isMap(item);
+        default:
+          return item.type === query.category;
+      }
+    });
+
+    const needle = query.category === 'featured' ? '' : fold(query.q ?? '');
+    const matching =
+      needle === '' ? inCategory : inCategory.filter((item) => fold(item.title).includes(needle));
+
+    const end = query.offset + query.limit;
+    return {
+      items: matching.slice(query.offset, end),
+      total: matching.length,
+      nextOffset: end < matching.length ? end : null,
+    };
   }
 
   async get(userId: string, itemId: string): Promise<ShopItemDetailDto> {
@@ -290,6 +345,19 @@ export class ShopService {
 
     return { item: await this.get(userId, coupon.itemId), alreadyOwned: false };
   }
+}
+
+export interface ShopPageDto {
+  items: ShopItemSummaryDto[];
+  /// Every article of the shelf, for a count the app can show.
+  total: number;
+  /// Where the next page starts, or `null` once the shelf is exhausted.
+  nextOffset: number | null;
+}
+
+/// Lower case, accents dropped: what a title is searched by.
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
 export interface RedeemedCouponDto {

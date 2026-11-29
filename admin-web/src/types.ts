@@ -94,6 +94,8 @@ export interface ScenarioDetail {
   owners: number;
   sessions: number;
   shopItems: number;
+  /// Ses articles sont a la une de la boutique.
+  pinned: boolean;
 }
 
 export interface ScenarioOwner {
@@ -128,6 +130,7 @@ export interface AdminAsset {
   width: number | null;
   height: number | null;
   available: boolean;
+  pinned: boolean;
   owners: number;
   updatedAt: string;
 }
@@ -147,6 +150,7 @@ export interface AdminBundle {
   description: string;
   priceCents: number;
   available: boolean;
+  pinned: boolean;
   imageHash: string | null;
   owners: number;
   contents: AdminBundleEntry[];

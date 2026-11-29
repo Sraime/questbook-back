@@ -71,6 +71,7 @@ export function AssetCatalogue({ onError }: AssetCatalogueProps) {
                 <span>
                   <span className="row">
                     <strong>{asset.title}</strong>
+                    {asset.pinned && <span className="kind">à la une</span>}
                     {!asset.available && <span className="kind">retiré</span>}
                   </span>
                   <span className="muted small">

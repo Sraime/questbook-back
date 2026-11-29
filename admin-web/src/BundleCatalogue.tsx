@@ -68,6 +68,7 @@ export function BundleCatalogue({ onError }: BundleCatalogueProps) {
                 <span>
                   <span className="row">
                     <strong>{bundle.title}</strong>
+                    {bundle.pinned && <span className="kind">à la une</span>}
                     {!bundle.available && <span className="kind">retiré</span>}
                   </span>
                   <span className="muted small">

@@ -85,8 +85,12 @@ export const createScenarioSchema = z
 /// En revanche, **une liste envoyee fait autorite** : ce qui n'y figure plus
 /// est supprime. Une fusion serait impossible a annuler depuis l'ecran —
 /// retirer un PNJ n'aurait aucun geste.
+///
+/// `pinned` met a la une les articles qui vendent l'aventure, pas l'aventure
+/// elle-meme : il n'existe qu'a la modification, une aventure neuve n'ayant
+/// encore aucun article.
 export const updateScenarioSchema = z
-  .object({ ...scenarioFields, ...childrenFields })
+  .object({ ...scenarioFields, ...childrenFields, pinned: z.boolean() })
   .partial()
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Au moins un champ doit etre fourni',
