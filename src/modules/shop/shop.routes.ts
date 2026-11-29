@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { shopItemIdParamsSchema } from './shop.schemas.js';
+import { tooManyRequests } from '../../lib/errors.js';
+import { redeemCouponSchema, shopItemIdParamsSchema } from './shop.schemas.js';
 import { ShopService } from './shop.service.js';
 
 const shopRoutes: FastifyPluginAsync = async (fastify) => {
@@ -36,6 +37,26 @@ const shopRoutes: FastifyPluginAsync = async (fastify) => {
     '/items/:id/purchase',
     { schema: { params: shopItemIdParamsSchema } },
     async (request) => service.purchase(request.user.sub, request.params.id),
+  );
+
+  // The code travels in the body, which the logger redacts, and has a budget
+  // of its own: a code is short enough to be guessed by whoever may try a
+  // few hundred a minute under the application-wide limit.
+  app.post(
+    '/coupons/redeem',
+    {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '5 minutes',
+          // Read by the player in the coupon dialog, like the other refusals.
+          errorResponseBuilder: () =>
+            tooManyRequests('Trop d’essais d’affilée : réessaie dans quelques minutes.'),
+        },
+      },
+      schema: { body: redeemCouponSchema },
+    },
+    async (request) => service.redeemCoupon(request.user.sub, request.body.code),
   );
 };
 

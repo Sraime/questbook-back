@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, forgetToken, readToken, SessionExpired } from './api';
 import { AssetCatalogue } from './AssetCatalogue';
 import { BundleCatalogue } from './BundleCatalogue';
+import { CouponCatalogue } from './CouponCatalogue';
 import { ReportDetail } from './ReportDetail';
 import { ReportQueue } from './ReportQueue';
 import { ScenarioCatalogue } from './ScenarioCatalogue';
@@ -18,7 +19,7 @@ type Status = 'open' | 'resolved';
 /// colonne ferait de la seconde un onglet qu'on n'ouvre jamais. Ecrire le
 /// catalogue est plus etranger encore — c'est du produit, pas de la
 /// moderation — mais cela reclame le meme compte et la meme porte.
-type View = 'reports' | 'suspended' | 'scenarios' | 'assets' | 'bundles';
+type View = 'reports' | 'suspended' | 'scenarios' | 'assets' | 'bundles' | 'coupons';
 
 export function App() {
   const [admin, setAdmin] = useState<Admin | null>(null);
@@ -139,6 +140,12 @@ export function App() {
           >
             Bundles
           </button>
+          <button
+            className={view === 'coupons' ? 'active' : ''}
+            onClick={() => setView('coupons')}
+          >
+            Coupons
+          </button>
         </nav>
 
         <span className="spacer" />
@@ -164,6 +171,8 @@ export function App() {
       {view === 'assets' && <AssetCatalogue onError={handle} />}
 
       {view === 'bundles' && <BundleCatalogue onError={handle} />}
+
+      {view === 'coupons' && <CouponCatalogue onError={handle} />}
 
       {view === 'reports' && (
       <div className="columns">
