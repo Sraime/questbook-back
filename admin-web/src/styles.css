@@ -777,3 +777,21 @@ button.link.destructive {
   display: block;
   margin-top: 0.4rem;
 }
+/* --- Les coupons ---------------------------------------------------------- */
+
+/* Le bouton s'aligne sur le champ, pas sur sa legende. */
+.code-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.code-row .note {
+  flex: 1;
+}
+.code-row button {
+  margin-bottom: 0.8rem;
+}
+.coupon-code {
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+}

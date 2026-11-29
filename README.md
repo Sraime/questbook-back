@@ -691,6 +691,30 @@ les quatre pions de joueur et les assets de nature personnage. La session le
 reprend tant que le MJ n'en a pas choisi un autre ; « Aucun » s'enregistre
 comme un choix, d'où la colonne `token` nullable de `session_npc_tokens`.
 
+### Les coupons de la boutique
+
+L'onglet « Coupons » crée des codes qui donnent un article — asset, scénario
+ou bundle, en vente ou non — jusqu'à une date et pour un nombre
+d'utilisations. Un compte n'utilise un coupon qu'une fois.
+
+| Méthode | Route                     | Ce qu'elle fait                                    |
+| ------- | ------------------------- | -------------------------------------------------- |
+| `GET`   | `/admin/coupons`          | Les coupons, du plus récent au plus ancien         |
+| `GET`   | `/admin/coupons/articles` | Tout ce qu'un coupon peut donner, retiré compris   |
+| `POST`  | `/admin/coupons`          | Crée le coupon : code, article, date limite, plafond |
+| `PATCH` | `/admin/coupons/:id`      | Date limite, plafond, actif ou non                 |
+
+Le code se tape ou se génère (huit caractères sans `0`, `O`, `1`, `I` ni `L`,
+qui se confondent une fois recopiés). Il est gardé **en clair**, à la
+différence d'une invitation : l'écran doit pouvoir le remontrer à qui le
+distribue, et il ouvre un article du catalogue, pas la table de quelqu'un.
+
+Le code et l'article ne changent plus après la création. Un coupon ne se
+supprime pas, il se désactive, et le plafond ne descend jamais sous ce qui a
+déjà servi. La date choisie à l'écran est incluse : le coupon vaut jusqu'à
+23 h 59 ce jour-là. Les actions journalisées sont `coupon.create` et
+`coupon.update`, **sans le code**, qu'un journal n'a pas à garder.
+
 ### Les assets de la boutique
 
 Ajouter un pion demandait une release de l'app : une image sous `assets/`, une
@@ -1335,6 +1359,7 @@ rangé dans la copie locale et celui que la liste vient de rendre : **deux dates
 | `GET`   | `/shop/items/:id`          | Détail d'un article, `scenario_id` et `contents` compris |
 | `GET`   | `/shop/items/:id/image`    | L'image propre d'un article — celle d'un bundle    |
 | `POST`  | `/shop/items/:id/purchase` | Accorde l'article et le renvoie possédé            |
+| `POST`  | `/shop/coupons/redeem`     | Échange `{ code }` contre l'article du coupon : `{ item, alreadyOwned }` |
 
 Trois partis pris valent d'être connus.
 
@@ -1393,6 +1418,28 @@ Le détail d'un bundle liste son contenu dans `contents`, chaque élément
 portant son propre `owned`. Un bundle a son image, envoyée depuis le
 backoffice et servie par `/shop/items/:id/image` ; `imageHash` la signale dès
 le résumé, et l'app nomme sa copie d'après lui.
+
+**Un coupon donne un article, gratuitement.** Le joueur tape un code dans la
+boutique ; l'article qu'il désigne — asset, scénario ou bundle — lui est
+accordé par le même chemin qu'un achat (`grantItem`, `source: 'coupon'`),
+quels que soient son prix et sa disponibilité : un code distribué est une
+promesse faite hors de la boutique. Le code se compare en majuscules, espaces
+retirés.
+
+- **Les refus sont des phrases à afficher** : `404` pour un code inconnu,
+  `409` pour un coupon désactivé, expiré ou épuisé. L'app les montre telles
+  quelles dans sa modale.
+- **Un article déjà possédé ne dépense rien.** La réponse porte
+  `alreadyOwned: true`, et l'app ouvre l'article quand même. Il en va de même
+  d'un second envoi du même code par le même compte, garanti par l'unicité
+  de `(coupon_id, user_id)` dans `shop_coupon_redemptions`.
+- **Le plafond tient sous la concurrence.** `used_count` n'avance que par une
+  mise à jour conditionnelle `used_count < max_uses`, et une contrainte
+  `CHECK` le borne en base : deux joueurs qui prennent la dernière
+  utilisation au même instant ne passent pas tous les deux.
+- **La route a son propre budget**, dix essais par cinq minutes, bien
+  en dessous de la limite globale : un code court se devine à qui peut en
+  essayer des centaines.
 
 **Deux scénarios sont en rayon**, semés par
 `20260921120000_shop_scenarios` : « Le Dernier Train de Nuit » et

@@ -153,6 +153,25 @@ export interface AdminBundle {
   updatedAt: string;
 }
 
+/// Un article de la boutique, tel qu'un coupon le designe.
+export interface CouponArticle {
+  id: string;
+  title: string;
+  type: 'asset' | 'scenario' | 'bundle';
+  available: boolean;
+}
+
+export interface AdminCoupon {
+  id: string;
+  code: string;
+  item: CouponArticle;
+  expiresAt: string;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  createdAt: string;
+}
+
 export interface UserDetail {
   id: string;
   email: string | null;
