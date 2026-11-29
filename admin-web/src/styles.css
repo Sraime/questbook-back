@@ -194,67 +194,196 @@ textarea {
   background: var(--panneau-clair);
 }
 
-/* --- Les comptes suspendus ------------------------------------------------ */
+/* --- Les comptes ----------------------------------------------------------- */
 
-.suspended {
+.users {
   flex: 1;
   overflow-y: auto;
   padding: 1.5rem;
-  /* Une colonne lisible plutot que toute la largeur : chaque ligne se lit en
-     entier, motif compris, et la liste reste une liste. */
-  max-width: 760px;
+  max-width: 1100px;
   width: 100%;
   margin: 0 auto;
 }
-.suspended h2 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--doux);
-  margin: 0 0 1rem;
+.dashboard .headline {
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
 }
-.suspended ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.dashboard .headline strong {
+  font-size: 1.6rem;
 }
-.suspended li {
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart .axis {
+  stroke: var(--bord);
+}
+.chart .tick {
+  fill: var(--doux);
+  font-size: 11px;
+}
+.chart .area {
+  fill: var(--accent);
+  opacity: 0.12;
+}
+.chart .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.chart .point {
+  fill: var(--panneau);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.chart .bar {
+  fill: var(--doux);
+  opacity: 0.35;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1.2rem 0 0.8rem;
+}
+.toolbar input[type='search'] {
+  flex: 1;
+}
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filter input {
+  width: auto;
+}
+
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
   background: var(--panneau);
   border: 1px solid var(--bord);
   border-radius: 12px;
-  padding: 1rem 1.2rem;
-  margin-bottom: 0.8rem;
+  overflow: hidden;
 }
-.suspended .head {
+.user-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--doux);
+  font-weight: 600;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--bord);
+}
+.user-table td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--bord);
+  overflow-wrap: anywhere;
+}
+.user-table tbody tr {
+  cursor: pointer;
+}
+.user-table tbody tr:hover,
+.user-table tbody tr:focus {
+  background: var(--panneau-clair);
+  outline: none;
+}
+.user-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+.tag {
+  display: inline-block;
+  margin: 0.1rem 0.4rem 0.1rem 0;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid var(--bord);
+  white-space: nowrap;
+}
+.tag.alert {
+  border-color: var(--alerte);
+  color: var(--alerte);
+}
+/* Une mesure sans terme n'expire pas : c'est la seule qui attende une
+   decision, et la seule ligne de la liste qui reclame le regard. */
+.tag.alert.watch {
+  background: var(--alerte-fond);
+  font-weight: 600;
+}
+.tag.warn {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+/* La fiche : le compte et ses gestes a gauche, ce qu'il a dans le jeu a
+   droite. */
+.file-head {
   display: flex;
   align-items: baseline;
   gap: 1rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1rem;
 }
-.suspended .who {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+.file-head h2 {
+  margin: 0;
 }
-.suspended .term {
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--doux);
-  font-size: 0.85rem;
+.file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
 }
-/* Une mesure sans terme n'expire pas : c'est la seule qui attende une
-   decision, et le seul endroit de cet ecran qui reclame le regard. */
-.suspended .term.watch {
-  color: var(--accent);
-  font-weight: 600;
-}
-.suspended .muted {
-  font-size: 0.85rem;
-  margin: 0.4rem 0 0.8rem;
-}
-.suspended .confirm {
+.others li.line {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.8rem;
+}
+.others li.line > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.others li.line strong {
+  display: block;
+  font-weight: 600;
+}
+.others li.line em {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--doux);
+}
+.small-date {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+button.report-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0.2rem 0;
+}
+button.report-link:hover {
+  background: var(--panneau-clair);
+}
+.verdict.open {
+  color: var(--accent);
 }
 
 /* --- La file ------------------------------------------------------------- */

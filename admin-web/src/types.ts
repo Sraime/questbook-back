@@ -37,15 +37,70 @@ export interface ReportPage {
   total: number;
 }
 
-/// Une mesure encore active. Le serveur exclut celles qui ont expire : une
-/// suspension datee s'eteint d'elle-meme et le compte est deja revenu.
-export interface SuspendedUser {
+/// Une ligne de la liste des comptes. `suspended` dit si la mesure court
+/// encore : une suspension datee s'eteint d'elle-meme, et `suspendedAt`
+/// reste pose apres l'echeance.
+export interface UserSummary {
   id: string;
   email: string | null;
   displayName: string | null;
-  suspendedAt: string;
+  createdAt: string;
+  suspended: boolean;
+  suspendedAt: string | null;
   suspendedUntil: string | null;
   suspensionReason: string | null;
+  openReports: number;
+}
+
+export interface UserPage {
+  items: UserSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+/// Les trente derniers jours, jour par jour : les inscrits du jour et le
+/// total au soir.
+export interface UserGrowth {
+  days: Array<{ date: string; added: number; total: number }>;
+  total: number;
+  added: number;
+}
+
+/// La fiche complete d'un compte, telle que `GET /admin/users/:id/file` la
+/// rend. `sessions.items` n'en montre que les plus recentes.
+export interface UserFile extends UserDetail {
+  scenarios: Array<{ id: string; title: string; source: string; grantedAt: string }>;
+  tables: Array<{ id: string; title: string; role: string; members: number; joinedAt: string }>;
+  sessions: {
+    total: number;
+    items: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      status: string;
+      tableId: string;
+      tableTitle: string;
+      gameMaster: boolean;
+      attendance: string | null;
+    }>;
+  };
+  investigators: Array<{
+    id: string;
+    name: string;
+    occupation: string | null;
+    systemId: string;
+    updatedAt: string;
+  }>;
+  assets: Array<{ itemId: string; title: string; source: string; acquiredAt: string }>;
+  reports: Array<{
+    id: string;
+    status: 'open' | 'resolved';
+    contentType: string;
+    reason: string;
+    resolution: Resolution | null;
+    createdAt: string;
+  }>;
 }
 
 export interface ScenarioSummary {

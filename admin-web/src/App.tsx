@@ -7,19 +7,20 @@ import { ReportDetail } from './ReportDetail';
 import { ReportQueue } from './ReportQueue';
 import { ScenarioCatalogue } from './ScenarioCatalogue';
 import { SignIn } from './SignIn';
-import { SuspendedList } from './SuspendedList';
+import { UsersView } from './UsersView';
 import type { Admin, ReportDetail as Report, ReportPage } from './types';
 
 type Status = 'open' | 'resolved';
 
 /// Des travaux distincts, donc des vues distinctes.
 ///
-/// Examiner un dossier et passer en revue les mesures en cours ne se font ni
-/// au meme moment ni dans le meme etat d'esprit : les melanger dans la meme
-/// colonne ferait de la seconde un onglet qu'on n'ouvre jamais. Ecrire le
-/// catalogue est plus etranger encore — c'est du produit, pas de la
-/// moderation — mais cela reclame le meme compte et la meme porte.
-type View = 'reports' | 'suspended' | 'scenarios' | 'assets' | 'bundles' | 'coupons';
+/// Examiner un dossier et passer en revue les comptes ne se font ni au meme
+/// moment ni dans le meme etat d'esprit : les melanger dans la meme colonne
+/// ferait de la seconde un onglet qu'on n'ouvre jamais. Les mesures en cours
+/// se trouvent parmi les comptes, par un filtre. Ecrire le catalogue est plus
+/// etranger encore — c'est du produit, pas de la moderation — mais cela
+/// reclame le meme compte et la meme porte.
+type View = 'reports' | 'users' | 'scenarios' | 'assets' | 'bundles' | 'coupons';
 
 export function App() {
   const [admin, setAdmin] = useState<Admin | null>(null);
@@ -45,7 +46,14 @@ export function App() {
         signedOut();
         return;
       }
-      setError(cause instanceof Error ? cause.message : 'Quelque chose a mal tourné.');
+      // Les panneaux de dossier remontent deja un message en clair.
+      setError(
+        typeof cause === 'string'
+          ? cause
+          : cause instanceof Error
+            ? cause.message
+            : 'Quelque chose a mal tourné.',
+      );
     },
     [signedOut],
   );
@@ -117,10 +125,10 @@ export function App() {
             Signalements
           </button>
           <button
-            className={view === 'suspended' ? 'active' : ''}
-            onClick={() => setView('suspended')}
+            className={view === 'users' ? 'active' : ''}
+            onClick={() => setView('users')}
           >
-            Comptes suspendus
+            Utilisateurs
           </button>
           <button
             className={view === 'scenarios' ? 'active' : ''}
@@ -164,7 +172,15 @@ export function App() {
         </div>
       )}
 
-      {view === 'suspended' && <SuspendedList onError={handle} />}
+      {view === 'users' && (
+        <UsersView
+          onError={handle}
+          onOpenReport={(id) => {
+            setView('reports');
+            void open(id);
+          }}
+        />
+      )}
 
       {view === 'scenarios' && <ScenarioCatalogue onError={handle} />}
 
