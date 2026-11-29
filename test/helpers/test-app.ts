@@ -136,6 +136,7 @@ export async function createTestApp(): Promise<TestContext> {
     // The suite fires far more requests per minute than a real client would.
     RATE_LIMIT_MAX: '100000',
     REPORTS_EMAIL_TO: 'support@example.com',
+    EMAIL_REPLY_TO: 'support@example.com',
   } as NodeJS.ProcessEnv);
 
   const app = await buildApp({

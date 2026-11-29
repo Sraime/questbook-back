@@ -59,6 +59,10 @@ const envSchema = z.object({
   /// no third-party account at all.
   RESEND_API_KEY: z.string().default(''),
   EMAIL_FROM: z.string().default('Questbook <onboarding@resend.dev>'),
+  /// Where an answer to any email lands, and the address the invitation's
+  /// footer gives. Empty: no `reply_to`, and the footer says nothing about
+  /// answering.
+  EMAIL_REPLY_TO: z.string().default(''),
 
   /// Où atterrissent les signalements de contenu. Vide, le signalement est
   /// tout de même enregistré : c'est la ligne en base qui fait foi, le mail
