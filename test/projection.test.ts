@@ -338,6 +338,22 @@ describe('projection board', () => {
     });
   });
 
+  it('keeps the orientation of a turned token, and only a number', () => {
+    const board = publicBoard({
+      sessionId: 's',
+      tokens: JSON.stringify([
+        { id: 'tok-1', kind: 'character', color: 'red', x: 0.5, y: 0.5, rotation: 90 },
+        { id: 'tok-2', kind: 'character', color: 'red', x: 0.5, y: 0.5, rotation: 'alert(1)' },
+      ]),
+      mapId: null,
+      revision: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    expect(board.tokens[0].rotation).toBe(90);
+    expect(board.tokens[1]).not.toHaveProperty('rotation');
+  });
+
   it('survives a board that is not JSON', () => {
     const board = publicBoard({
       sessionId: 's',
