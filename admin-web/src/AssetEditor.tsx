@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, imageUrl } from './api';
 import { formatDate } from './format';
+import { PinnedCheck } from './PinnedCheck';
 import type { AdminAsset, AssetKind } from './types';
 
 /// Les mots du lexique, et ceux du tiroir du meneur dans l'app.
@@ -28,6 +29,7 @@ interface Draft {
   description: string;
   kind: AssetKind;
   available: boolean;
+  pinned: boolean;
   /// L'image choisie, en base64, tant qu'elle n'est pas enregistree.
   image: string | null;
   imageBytes: number;
@@ -39,6 +41,7 @@ const from = (asset: AdminAsset | null): Draft => ({
   description: asset?.description ?? '',
   kind: asset?.kind ?? 'character',
   available: asset?.available ?? false,
+  pinned: asset?.pinned ?? false,
   image: null,
   imageBytes: 0,
   preview: null,
@@ -111,6 +114,7 @@ export function AssetEditor({ asset, onSaved, onDirtyChange, onError }: AssetEdi
         name: draft.name.trim(),
         description: draft.description.trim(),
         available: draft.available,
+        pinned: draft.pinned,
         ...(editable ? { kind: draft.kind } : {}),
         ...(draft.image !== null ? { image: draft.image } : {}),
       };
@@ -236,6 +240,8 @@ export function AssetEditor({ asset, onSaved, onDirtyChange, onError }: AssetEdi
             </em>
           </span>
         </label>
+
+        <PinnedCheck checked={draft.pinned} onChange={(pinned) => change({ pinned })} />
       </div>
 
       <div className="save">

@@ -465,6 +465,9 @@ model ShopItem {
   /// deleted: deleting would cascade into who owns it, and a token already
   /// on a board must keep its drawing.
   available   Boolean  @default(true)
+  /// Shown under "A la une", the shelf the shop opens on. Set from the
+  /// backoffice; an unpinned article is still found by its category.
+  pinned      Boolean  @default(false)
   /// A picture sent from the backoffice, which only bundles have: unlike an
   /// asset, a bundle has no drawing of its own to borrow. Takes precedence
   /// over `imageKey` when present.

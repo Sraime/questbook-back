@@ -13,6 +13,8 @@ const assetFields = {
   description: z.string().max(600),
   kind: z.enum(assetKinds),
   available: z.boolean(),
+  /// A la une : la boutique s'ouvre sur ce rayon.
+  pinned: z.boolean(),
   image: imageSchema,
 };
 
@@ -22,6 +24,7 @@ export const createAssetSchema = z.object({
   ...assetFields,
   description: assetFields.description.default(''),
   available: assetFields.available.default(false),
+  pinned: assetFields.pinned.default(false),
 });
 
 /// La cle n'en fait pas partie : un pion pose s'en souvient, la changer le

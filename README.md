@@ -761,6 +761,11 @@ Ce qu'il faut savoir avant de cliquer :
 - **Rien ne se supprime.** Supprimer un article effacerait en cascade qui le
   possède. Décocher « En vente » le retire de la boutique ; ceux qui l'ont le
   gardent, et il reste dessiné sur les plateaux.
+- **« À la une »** met l'article sur le rayon où la boutique s'ouvre. La même
+  case existe sur un bundle et sur un scénario. Pour un scénario, elle vaut
+  pour les articles qui le vendent seul, et reste grisée s'il n'y en a
+  aucun. Cochée seule, elle n'enregistre qu'elle : le reste du formulaire
+  daterait à nouveau l'aventure, et chaque app qui l'a la retéléchargerait.
 - **Un asset embarqué dans l'app** (le Grand Ancien) n'a ici ni image ni
   nature : son dessin est dans le binaire. Seuls son titre, sa description et
   sa disponibilité se règlent ; le reste est refusé.
@@ -1356,6 +1361,7 @@ rangé dans la copie locale et celui que la liste vient de rendre : **deux dates
 | Méthode | Route                      | Description                                        |
 | ------- | -------------------------- | -------------------------------------------------- |
 | `GET`   | `/shop/items`              | Tout le catalogue, chaque article portant `owned`  |
+| `GET`   | `/shop/catalogue`          | Un rayon, page par page : `?category=featured\|token\|map\|scenario\|bundle&q=&offset=&limit=` rend `{ items, total, nextOffset }` |
 | `GET`   | `/shop/items/:id`          | Détail d'un article, `scenario_id` et `contents` compris |
 | `GET`   | `/shop/items/:id/image`    | L'image propre d'un article — celle d'un bundle    |
 | `POST`  | `/shop/items/:id/purchase` | Accorde l'article et le renvoie possédé            |
@@ -1371,6 +1377,21 @@ vente** (`available` faux) ne se montre plus qu'à qui le possède — l'app lit
 dans cette liste les pions qu'un compte peut poser, et retirer un article ne
 doit le reprendre à personne. L'acheter est refusé, sauf pour un possesseur,
 pour qui un second achat reste sans effet.
+
+**L'écran de la boutique lit `/shop/catalogue`, pas `/shop/items`.** Il
+s'ouvre sur `featured`, les articles qu'un administrateur a mis **à la une**
+(`pinned`) ; les autres rayons sont une nature d'article, et `q` y cherche
+dans le titre sans tenir compte des accents ni de la casse — « clairiere »
+trouve « Clairière ». `q` est ignoré sur `featured`, que l'app montre sans
+champ de recherche. Les règles de visibilité sont celles de `/shop/items`,
+retrait compris. `/shop/items` reste entier : l'app y lit les pions d'un
+compte, et les versions déjà publiées s'y fient.
+
+Le tri et la pagination se font en mémoire, pas en SQL. Une carte et un pion
+sont deux articles `asset`, que seule la nature de leur `Asset` hébergé
+distingue — un asset embarqué, sans ligne, est un pion — et une recherche
+sans accents demanderait l'extension `unaccent`. Le catalogue tient en
+quelques dizaines d'articles : à quelques milliers, il faudra le reprendre.
 
 **La description voyage dès le résumé**, ce qui n'a pas toujours été le cas :
 elle était réservée au détail, jusqu'à ce que l'app affiche les scénarios

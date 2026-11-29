@@ -30,6 +30,7 @@ export interface AdminAsset {
   width: number | null;
   height: number | null;
   available: boolean;
+  pinned: boolean;
   owners: number;
   updatedAt: string;
 }
@@ -110,6 +111,7 @@ export class AdminAssetService {
           imageKey: 'asset',
           assetKey: key,
           available: input.available,
+          pinned: input.pinned,
           sortOrder: (last._max.sortOrder ?? 0) + 1,
         },
       });
@@ -119,7 +121,13 @@ export class AdminAssetService {
         action: 'asset.create',
         targetType: 'shop_item',
         targetId: created.id,
-        details: { key, name: input.name, kind: input.kind, available: input.available },
+        details: {
+          key,
+          name: input.name,
+          kind: input.kind,
+          available: input.available,
+          pinned: input.pinned,
+        },
       });
 
       return created;
@@ -161,6 +169,7 @@ export class AdminAssetService {
           ...(input.name !== undefined ? { title: input.name } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.available !== undefined ? { available: input.available } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
         },
       });
 
@@ -191,6 +200,7 @@ export class AdminAssetService {
         details: {
           fields: Object.keys(input),
           ...(input.available !== undefined ? { available: input.available } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
         },
       });
     });
@@ -249,6 +259,7 @@ function toAdminAsset(item: ItemRow, asset: AssetRow | undefined): AdminAsset {
     width: asset?.width ?? null,
     height: asset?.height ?? null,
     available: item.available,
+    pinned: item.pinned,
     owners: item._count.ownerships,
     updatedAt: item.updatedAt.toISOString(),
   };

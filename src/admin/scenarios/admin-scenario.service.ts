@@ -52,6 +52,8 @@ export interface AdminScenarioDetail {
   owners: number;
   sessions: number;
   shopItems: number;
+  /// Ses articles sont a la une de la boutique.
+  pinned: boolean;
 }
 
 export interface AdminScenarioOwner {
@@ -115,6 +117,7 @@ export class AdminScenarioService {
       include: {
         npcs: { orderBy: { sortOrder: 'asc' } },
         clues: { orderBy: { sortOrder: 'asc' } },
+        shopItems: { select: { pinned: true } },
         _count: { select: { ownerships: true, sessions: true, shopItems: true } },
       },
     });
@@ -157,6 +160,7 @@ export class AdminScenarioService {
       owners: scenario._count.ownerships,
       sessions: scenario._count.sessions,
       shopItems: scenario._count.shopItems,
+      pinned: scenario.shopItems.some((item) => item.pinned),
     };
   }
 
@@ -210,6 +214,7 @@ export class AdminScenarioService {
       include: {
         npcs: { select: { id: true } },
         clues: { select: { id: true } },
+        _count: { select: { shopItems: true } },
       },
     });
 
@@ -217,7 +222,11 @@ export class AdminScenarioService {
       throw notFound('Scenario introuvable');
     }
 
-    const { npcs, clues, ...fields } = input;
+    const { npcs, clues, pinned, ...fields } = input;
+
+    if (pinned !== undefined && scenario._count.shopItems === 0) {
+      throw badRequest("Cette aventure ne se vend pas seule : il n'y a aucun article a mettre a la une");
+    }
 
     // Une fourchette se corrige d'un cote a la fois : la borne absente du
     // corps est celle deja enregistree, pas une valeur libre.
@@ -253,7 +262,16 @@ export class AdminScenarioService {
       // pas de date a eux — celle du scenario est **le seul signal** qu'une
       // app possede pour savoir que sa copie a vieilli. Sans cette ligne, la
       // moitie des corrections du catalogue ne reveilleraient aucun appareil.
-      await tx.scenario.update({ where: { id }, data: { ...fields, updatedAt: at } });
+      //
+      // Epingler seul n'y passe pas : c'est la boutique qui change, pas
+      // l'aventure, et chaque app qui l'a telechargee la croirait perimee.
+      if (Object.keys(fields).length > 0 || npcs !== undefined || clues !== undefined) {
+        await tx.scenario.update({ where: { id }, data: { ...fields, updatedAt: at } });
+      }
+
+      if (pinned !== undefined) {
+        await tx.shopItem.updateMany({ where: { scenarioId: id }, data: { pinned } });
+      }
 
       if (npcs !== undefined) {
         await tx.scenarioNpc.deleteMany({ where: { id: { in: removedNpcs } } });
@@ -298,6 +316,7 @@ export class AdminScenarioService {
           npcsRemoved: removedNpcs.length,
           cluesRemoved: removedClues.length,
           revokedClueAccess,
+          ...(pinned !== undefined ? { pinned } : {}),
         },
       });
     });

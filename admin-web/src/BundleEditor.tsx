@@ -3,6 +3,7 @@ import { api, imageUrl } from './api';
 import { kindLabels } from './AssetEditor';
 import { Autocomplete, type Choice } from './Autocomplete';
 import { formatDate } from './format';
+import { PinnedCheck } from './PinnedCheck';
 import type { AdminAsset, AdminBundle, ScenarioSummary } from './types';
 
 const MAX_MEGABYTES = 2;
@@ -22,6 +23,7 @@ interface Draft {
   /// En euros, tel qu'on l'ecrit : la conversion en centimes se fait a l'envoi.
   price: string;
   available: boolean;
+  pinned: boolean;
   assetItemIds: string[];
   scenarioIds: string[];
   image: string | null;
@@ -34,6 +36,7 @@ const from = (bundle: AdminBundle | null): Draft => ({
   description: bundle?.description ?? '',
   price: ((bundle?.priceCents ?? 0) / 100).toFixed(2),
   available: bundle?.available ?? false,
+  pinned: bundle?.pinned ?? false,
   assetItemIds: bundle?.contents.filter((e) => e.kind === 'asset').map((e) => e.id) ?? [],
   scenarioIds: bundle?.contents.filter((e) => e.kind === 'scenario').map((e) => e.id) ?? [],
   image: null,
@@ -166,6 +169,7 @@ export function BundleEditor({ bundle, onSaved, onDirtyChange, onError }: Bundle
         description: draft.description.trim(),
         priceCents: cents,
         available: draft.available,
+        pinned: draft.pinned,
         assetItemIds: draft.assetItemIds,
         scenarioIds: draft.scenarioIds,
         ...(draft.image !== null ? { image: draft.image } : {}),
@@ -262,6 +266,8 @@ export function BundleEditor({ bundle, onSaved, onDirtyChange, onError }: Bundle
             <em>Décoché, il disparaît de la boutique. Ceux qui l’ont gardent son contenu.</em>
           </span>
         </label>
+
+        <PinnedCheck checked={draft.pinned} onChange={(pinned) => change({ pinned })} />
       </div>
 
       <div className="block">

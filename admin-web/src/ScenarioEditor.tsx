@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import { Autocomplete, type Choice } from './Autocomplete';
 import { formatDate } from './format';
+import { PinnedCheck } from './PinnedCheck';
 import { ScenarioOwners } from './ScenarioOwners';
 import type { AdminAsset, ScenarioDetail } from './types';
 
@@ -54,6 +55,7 @@ interface Draft {
   maxRecommendedPlayers: number;
   averageDurationMinutes: number;
   grantOnSignup: boolean;
+  pinned: boolean;
   npcs: NpcRow[];
   clues: ClueRow[];
 }
@@ -69,6 +71,7 @@ const blank = (): Draft => ({
   maxRecommendedPlayers: 5,
   averageDurationMinutes: 180,
   grantOnSignup: false,
+  pinned: false,
   npcs: [],
   clues: [],
 });
@@ -82,8 +85,32 @@ const from = (scenario: ScenarioDetail): Draft => ({
   maxRecommendedPlayers: scenario.maxRecommendedPlayers,
   averageDurationMinutes: scenario.averageDurationMinutes,
   grantOnSignup: scenario.grantOnSignup,
+  pinned: scenario.pinned,
   npcs: scenario.npcs.map((npc) => ({ key: newKey(), ...npc })),
   clues: scenario.clues.map((clue) => ({ key: newKey(), ...clue })),
+});
+
+/// L'aventure telle qu'elle part au serveur, sans la case de la boutique.
+const contentOf = (draft: Draft) => ({
+  title: draft.title.trim(),
+  description: draft.description.trim(),
+  context: draft.context,
+  rundownMarkdown: draft.rundownMarkdown,
+  minRecommendedPlayers: draft.minRecommendedPlayers,
+  maxRecommendedPlayers: draft.maxRecommendedPlayers,
+  averageDurationMinutes: draft.averageDurationMinutes,
+  grantOnSignup: draft.grantOnSignup,
+  npcs: draft.npcs.map((npc) => ({
+    id: npc.id,
+    name: npc.name.trim(),
+    description: npc.description,
+    token: npc.token,
+  })),
+  clues: draft.clues.map((clue) => ({
+    id: clue.id,
+    title: clue.title.trim(),
+    contentMarkdown: clue.contentMarkdown,
+  })),
 });
 
 /// Ce qui manque pour que le serveur accepte, dit avant de l'envoyer.
@@ -162,27 +189,16 @@ export function ScenarioEditor({
     if (incomplete !== null) return;
     setBusy(true);
     try {
-      const body = {
-        title: draft.title.trim(),
-        description: draft.description.trim(),
-        context: draft.context,
-        rundownMarkdown: draft.rundownMarkdown,
-        minRecommendedPlayers: draft.minRecommendedPlayers,
-        maxRecommendedPlayers: draft.maxRecommendedPlayers,
-        averageDurationMinutes: draft.averageDurationMinutes,
-        grantOnSignup: draft.grantOnSignup,
-        npcs: draft.npcs.map((npc) => ({
-          id: npc.id,
-          name: npc.name.trim(),
-          description: npc.description,
-          token: npc.token,
-        })),
-        clues: draft.clues.map((clue) => ({
-          id: clue.id,
-          title: clue.title.trim(),
-          contentMarkdown: clue.contentMarkdown,
-        })),
-      };
+      const content = contentOf(draft);
+      // Tout enregistrement de l'aventure la date a nouveau, et chaque app qui
+      // l'a telechargee la recharge. Epingler ne change que la boutique : seul,
+      // il part seul.
+      const body =
+        scenario === null
+          ? content
+          : JSON.stringify(content) === JSON.stringify(contentOf(from(scenario)))
+            ? { pinned: draft.pinned }
+            : { ...content, pinned: draft.pinned };
 
       const updated =
         scenario === null
@@ -312,6 +328,19 @@ export function ScenarioEditor({
             </em>
           </span>
         </label>
+
+        {scenario !== null && (
+          <PinnedCheck
+            checked={draft.pinned}
+            onChange={(pinned) => change({ pinned })}
+            disabled={scenario.shopItems === 0}
+            hint={
+              scenario.shopItems === 0
+                ? 'Aucun article ne la vend seule : il n’y a rien à mettre à la une.'
+                : undefined
+            }
+          />
+        )}
       </div>
 
       {/* La case ci-dessus donne l'aventure a tout le monde, ce bloc a

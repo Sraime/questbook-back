@@ -24,6 +24,7 @@ export interface AdminBundle {
   description: string;
   priceCents: number;
   available: boolean;
+  pinned: boolean;
   imageHash: string | null;
   owners: number;
   contents: AdminBundleEntry[];
@@ -90,6 +91,7 @@ export class AdminBundleService {
           imageType: image.type,
           imageHash: image.hash,
           available: input.available,
+          pinned: input.pinned,
           sortOrder: (last._max.sortOrder ?? 0) + 1,
         },
       });
@@ -106,6 +108,7 @@ export class AdminBundleService {
           assets: input.assetItemIds.length,
           scenarios: input.scenarioIds.length,
           available: input.available,
+          pinned: input.pinned,
         },
       });
 
@@ -141,6 +144,7 @@ export class AdminBundleService {
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
           ...(input.available !== undefined ? { available: input.available } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
           ...(image
             ? {
                 image: new Uint8Array(image.bytes),
@@ -167,6 +171,7 @@ export class AdminBundleService {
             ? { assets: assetItemIds.length, scenarios: scenarioIds.length }
             : {}),
           ...(input.available !== undefined ? { available: input.available } : {}),
+          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
         },
       });
     });
@@ -234,6 +239,7 @@ function toAdminBundle(row: BundleRow): AdminBundle {
     description: row.description,
     priceCents: row.priceCents,
     available: row.available,
+    pinned: row.pinned,
     imageHash: row.imageHash,
     owners: row._count.ownerships,
     contents: row.bundleEntries.map((entry): AdminBundleEntry =>
