@@ -89,6 +89,39 @@ describe('Google authentication', () => {
     expect(me.json().displayName).toBe('Le Gardien');
   });
 
+  it('asks a new account for its pseudonym until it has chosen one', async () => {
+    context.google.register('id-token-dora', {
+      sub: 'sub-dora',
+      email: 'dora@example.com',
+      displayName: 'Dora Martin',
+    });
+    const signedIn = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/google',
+      payload: { idToken: 'id-token-dora' },
+    });
+    const authHeader = { authorization: `Bearer ${signedIn.json().accessToken}` };
+
+    expect(signedIn.json().user.needsDisplayName).toBe(true);
+
+    // Garder le nom propose est un choix comme un autre.
+    const kept = await context.app.inject({
+      method: 'PATCH',
+      url: '/api/v1/auth/me',
+      headers: authHeader,
+      payload: { displayName: 'Dora Martin' },
+    });
+    expect(kept.json()).toMatchObject({ displayName: 'Dora Martin', needsDisplayName: false });
+
+    // Et la question ne revient pas a la connexion suivante.
+    const again = await context.app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/google',
+      payload: { idToken: 'id-token-dora' },
+    });
+    expect(again.json().user.needsDisplayName).toBe(false);
+  });
+
   it('refuses an empty pseudonym and an anonymous rename', async () => {
     const user = await signIn(context);
 

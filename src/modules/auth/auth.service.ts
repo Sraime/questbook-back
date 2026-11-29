@@ -38,6 +38,11 @@ export interface PublicUser {
   /// l'app dise ce qu'elle redemande. Vide pour un compte qui n'a encore
   /// rien accepté : rien n'a changé pour lui, tout est neuf.
   legalChanges: LegalDocument[];
+
+  /// Vrai tant que le joueur n'a pas choisi son pseudo : l'app le lui demande
+  /// juste apres son accord aux textes. Une app qui ne connait pas ce champ
+  /// l'ignore, et le pseudo reste celui du fournisseur, comme avant.
+  needsDisplayName: boolean;
 }
 
 /// Signs a short-lived access token. Injected rather than imported so the
@@ -63,6 +68,7 @@ export const toPublicUser = (user: User): PublicUser => {
     pictureUrl: user.pictureUrl,
     termsAcceptedAt: accepted?.toISOString() ?? null,
     legalChanges: user.termsAcceptedAt === null ? [] : pending,
+    needsDisplayName: user.displayNameChosenAt === null,
   };
 };
 
@@ -232,9 +238,15 @@ export class AuthService {
 
   /// Renames the account. The display name is the only thing a user may change
   /// about their profile: the email and the picture belong to Google.
+  ///
+  /// Also the answer to the question a new account is asked: keeping the
+  /// name the provider gave is renaming to it, and it counts as a choice.
   async rename(userId: string, displayName: string): Promise<PublicUser> {
     const user = await this.options.prisma.user
-      .update({ where: { id: userId }, data: { displayName } })
+      .update({
+        where: { id: userId },
+        data: { displayName, displayNameChosenAt: new Date() },
+      })
       .catch(() => null);
 
     if (!user) {
