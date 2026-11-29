@@ -638,6 +638,25 @@ L'ordre d'affichage n'est pas demandé, c'est celui du tableau reçu.
 `grantOnSignup` offre l'aventure à tout le monde : `grantStarterScenarios`
 tourne à chaque connexion, donc chaque compte la reçoit à la suivante.
 
+#### L'article qui la vend
+
+Une aventure est un article de la boutique, comme un asset : **la créer crée
+son article**, hors vente sauf avis contraire. Le bloc « L'article » de la
+fiche en règle le prix, la mise en vente et la une (`priceCents`, `available`,
+`pinned`). L'article reprend le titre et le résumé de l'aventure, et les
+suit quand on les corrige. `import-scenario.ts` le crée aussi, toujours hors
+vente, et `--remplacer` ne touche ni à son prix ni à sa vente.
+
+**Changer l'article seul ne date pas l'aventure.** Le formulaire n'envoie
+alors que ces trois champs : le reste daterait l'aventure, et chaque app qui
+l'a la retéléchargerait pour rien.
+
+Ces articles n'ont pas toujours existé : jusqu'à la migration
+`20261129140000_scenario_articles`, seules les deux aventures écrites à la main
+en septembre en avaient un, et une aventure saisie ou importée depuis ne se
+vendait nulle part. Une aventure qui n'en aurait pas, dans une base restaurée
+d'avant, en reçoit un au premier enregistrement.
+
 #### Donner une aventure à un compte
 
 `grantOnSignup` ne connaît que personne ou tout le monde, et la boutique
@@ -762,10 +781,7 @@ Ce qu'il faut savoir avant de cliquer :
   possède. Décocher « En vente » le retire de la boutique ; ceux qui l'ont le
   gardent, et il reste dessiné sur les plateaux.
 - **« À la une »** met l'article sur le rayon où la boutique s'ouvre. La même
-  case existe sur un bundle et sur un scénario. Pour un scénario, elle vaut
-  pour les articles qui le vendent seul, et reste grisée s'il n'y en a
-  aucun. Cochée seule, elle n'enregistre qu'elle : le reste du formulaire
-  daterait à nouveau l'aventure, et chaque app qui l'a la retéléchargerait.
+  case existe sur un bundle et sur un scénario.
 - **Un asset embarqué dans l'app** (le Grand Ancien) n'a ici ni image ni
   nature : son dessin est dans le binaire. Seuls son titre, sa description et
   sa disponibilité se règlent ; le reste est refusé.
@@ -1377,6 +1393,12 @@ vente** (`available` faux) ne se montre plus qu'à qui le possède — l'app lit
 dans cette liste les pions qu'un compte peut poser, et retirer un article ne
 doit le reprendre à personne. L'acheter est refusé, sauf pour un possesseur,
 pour qui un second achat reste sans effet.
+
+**Posséder une aventure, c'est posséder son article**, quel que soit le chemin
+par lequel elle est arrivée : cadeau de bienvenue, don à un compte nommé,
+bundle. Sans quoi la boutique proposerait le Phare de Kerloc'h à tous ceux à
+qui elle l'a offert. Cela vaut pour `owned`, pour la visibilité d'un article
+retiré, et pour un coupon, qui répond alors `alreadyOwned`.
 
 **L'écran de la boutique lit `/shop/catalogue`, pas `/shop/items`.** Il
 s'ouvre sur `featured`, les articles qu'un administrateur a mis **à la une**

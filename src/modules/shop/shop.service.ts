@@ -67,6 +67,26 @@ const detailSelect = {
   scenarioId: true,
 } as const;
 
+/// Whether the caller holds an article. A scenario reaches an account by
+/// other roads than its article - the welcome gift, a grant to named
+/// accounts, a bundle - and whoever already has the adventure must not be
+/// offered it again.
+const ownedSelect = (userId: string) =>
+  ({
+    ownerships: { where: { userId }, select: { id: true } },
+    scenario: { select: { ownerships: { where: { userId }, select: { id: true } } } },
+  }) as const;
+
+const isOwned = (row: {
+  ownerships: unknown[];
+  scenario: { ownerships: unknown[] } | null;
+}): boolean => row.ownerships.length > 0 || (row.scenario?.ownerships.length ?? 0) > 0;
+
+const ownedWhere = (userId: string): Prisma.ShopItemWhereInput[] => [
+  { ownerships: { some: { userId } } },
+  { scenario: { ownerships: { some: { userId } } } },
+];
+
 const entriesSelect = (userId: string) =>
   ({
     orderBy: { sortOrder: 'asc' },
@@ -102,17 +122,14 @@ export class ShopService {
   /// an asset that only ever came in a bundle reaches its owner's drawer.
   async list(userId: string): Promise<ShopItemSummaryDto[]> {
     const rows = await this.prisma.shopItem.findMany({
-      where: { OR: [{ available: true }, { ownerships: { some: { userId } } }] },
-      select: {
-        ...summarySelect,
-        ownerships: { where: { userId }, select: { id: true } },
-      },
+      where: { OR: [{ available: true }, ...ownedWhere(userId)] },
+      select: { ...summarySelect, ...ownedSelect(userId) },
       orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
     });
 
-    return rows.map(({ ownerships, ...item }) => ({
+    return rows.map(({ ownerships, scenario, ...item }) => ({
       ...item,
-      owned: ownerships.length > 0,
+      owned: isOwned({ ownerships, scenario }),
     }));
   }
 
@@ -175,7 +192,7 @@ export class ShopService {
       where: { id: itemId },
       select: {
         ...detailSelect,
-        ownerships: { where: { userId }, select: { id: true } },
+        ...ownedSelect(userId),
         bundleEntries: entriesSelect(userId),
       },
     });
@@ -184,10 +201,10 @@ export class ShopService {
       throw notFound('Shop item not found');
     }
 
-    const { ownerships, bundleEntries, ...item } = row;
+    const { ownerships, scenario, bundleEntries, ...item } = row;
     return {
       ...item,
-      owned: ownerships.length > 0,
+      owned: isOwned({ ownerships, scenario }),
       contents: bundleEntries.map(({ assetItem, scenario }): ShopBundleEntryDto =>
         assetItem
           ? {
@@ -286,7 +303,7 @@ export class ShopService {
         item: {
           select: {
             ...grantableSelect,
-            ownerships: { where: { userId }, select: { id: true } },
+            ...ownedSelect(userId),
           },
         },
       },
@@ -296,7 +313,7 @@ export class ShopService {
       throw notFound('Ce code ne correspond à aucun coupon.');
     }
 
-    if (coupon.item.ownerships.length > 0) {
+    if (isOwned(coupon.item)) {
       return { item: await this.get(userId, coupon.itemId), alreadyOwned: true };
     }
 

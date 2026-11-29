@@ -19,6 +19,7 @@
 import { existsSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { createScenarioSchema } from '../scenarios/admin-scenario.schemas.js';
+import { createScenarioArticle } from '../scenarios/scenario-article.js';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -129,18 +130,23 @@ async function readStdin(): Promise<string> {
 async function createScenario(
   document: ReturnType<typeof createScenarioSchema.parse>,
 ): Promise<string> {
-  const { npcs, clues, ...fields } = document;
+  const { npcs, clues, available: _a, priceCents: _p, pinned: _u, ...fields } = document;
 
-  const created = await prisma.scenario.create({
-    data: {
-      ...fields,
-      npcs: { create: npcs.map((npc, index) => ({ ...npc, sortOrder: index })) },
-      clues: { create: clues.map((clue, index) => ({ ...clue, sortOrder: index })) },
-    },
-    select: { id: true },
+  // Son article reste hors vente quoi que dise le document : une aventure
+  // reservee a des comptes nommes ne se met en boutique que depuis le
+  // backoffice, en connaissance de cause.
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.scenario.create({
+      data: {
+        ...fields,
+        npcs: { create: npcs.map((npc, index) => ({ ...npc, sortOrder: index })) },
+        clues: { create: clues.map((clue, index) => ({ ...clue, sortOrder: index })) },
+      },
+      select: { id: true, title: true, description: true },
+    });
+    await createScenarioArticle(tx, created);
+    return created.id;
   });
-
-  return created.id;
 }
 
 /// Reecrit une aventure de bout en bout.
@@ -157,9 +163,15 @@ async function replaceScenario(
   id: string,
   document: ReturnType<typeof createScenarioSchema.parse>,
 ): Promise<string> {
-  const { npcs, clues, ...fields } = document;
+  const { npcs, clues, available: _a, priceCents: _p, pinned: _u, ...fields } = document;
 
+  // L'article garde sa mise en vente, son prix et sa une : le document ne
+  // reecrit que l'aventure, et l'article n'en suit que le titre et le resume.
   await prisma.$transaction(async (tx) => {
+    await tx.shopItem.updateMany({
+      where: { scenarioId: id },
+      data: { title: fields.title, description: fields.description },
+    });
     await tx.scenarioNpc.deleteMany({ where: { scenarioId: id } });
     await tx.scenarioClue.deleteMany({ where: { scenarioId: id } });
 

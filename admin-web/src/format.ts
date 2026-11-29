@@ -6,6 +6,13 @@ const dateTime = new Intl.DateTimeFormat('fr-FR', {
 export const formatDate = (iso: string | null): string =>
   iso === null ? '—' : dateTime.format(new Date(iso));
 
+/// Un prix saisi en euros, virgule ou point, en centimes. `null` s'il ne se
+/// lit pas.
+export const toCents = (price: string): number | null => {
+  const value = Number(price.replace(',', '.'));
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
+};
+
 /// L'age d'un dossier, en clair.
 ///
 /// Les conditions d'utilisation annoncent un examen sous vingt-quatre heures.
