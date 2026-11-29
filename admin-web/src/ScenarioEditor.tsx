@@ -360,7 +360,9 @@ export function ScenarioEditor({
           <input
             type="checkbox"
             checked={draft.available}
-            onChange={(event) => change({ available: event.target.checked })}
+            onChange={(event) =>
+              change({ available: event.target.checked, pinned: draft.pinned && event.target.checked })
+            }
           />
           <span>
             <strong>En vente</strong>
@@ -370,7 +372,11 @@ export function ScenarioEditor({
           </span>
         </label>
 
-        <PinnedCheck checked={draft.pinned} onChange={(pinned) => change({ pinned })} />
+        <PinnedCheck
+          checked={draft.pinned}
+          onChange={(pinned) => change({ pinned })}
+          onSale={draft.available}
+        />
       </div>
 
       {/* La case ci-dessus donne l'aventure a tout le monde, ce bloc a

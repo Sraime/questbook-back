@@ -781,7 +781,10 @@ Ce qu'il faut savoir avant de cliquer :
   possède. Décocher « En vente » le retire de la boutique ; ceux qui l'ont le
   gardent, et il reste dessiné sur les plateaux.
 - **« À la une »** met l'article sur le rayon où la boutique s'ouvre. La même
-  case existe sur un bundle et sur un scénario.
+  case existe sur un bundle et sur un scénario. **Seul un article en vente
+  peut y être** : la case est grisée sinon, retirer un article de la vente le
+  retire de la une, et l'API refuse d'y mettre un article retiré. La
+  contrainte `shop_items_pinned_on_sale` porte la même règle en base.
 - **Un asset embarqué dans l'app** (le Grand Ancien) n'a ici ni image ni
   nature : son dessin est dans le binaire. Seuls son titre, sa description et
   sa disponibilité se règlent ; le reste est refusé.

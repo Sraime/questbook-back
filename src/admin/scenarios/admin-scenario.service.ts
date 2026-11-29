@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { recordAudit } from '../audit.js';
 import type { CreateScenarioInput, UpdateScenarioInput } from './admin-scenario.schemas.js';
+import { newShelf, shelfChange } from '../shelf.js';
 import { createScenarioArticle } from './scenario-article.js';
 
 /// Ce qui tient dans une ligne de liste : de quoi reconnaitre une aventure et
@@ -174,6 +175,7 @@ export class AdminScenarioService {
 
   async create(adminId: string, input: CreateScenarioInput): Promise<AdminScenarioDetail> {
     const { npcs, clues, available, priceCents, pinned, ...fields } = input;
+    const shelf = newShelf({ available, pinned });
 
     const created = await this.prisma.$transaction(async (tx) => {
       const scenario = await tx.scenario.create({
@@ -197,7 +199,7 @@ export class AdminScenarioService {
         },
       });
 
-      await createScenarioArticle(tx, scenario, { available, priceCents, pinned });
+      await createScenarioArticle(tx, scenario, { ...shelf, priceCents });
 
       await recordAudit(tx, {
         adminId,
@@ -208,9 +210,8 @@ export class AdminScenarioService {
           title: scenario.title,
           npcs: npcs.length,
           clues: clues.length,
-          available,
+          ...shelf,
           priceCents,
-          pinned,
         },
       });
 
@@ -231,6 +232,7 @@ export class AdminScenarioService {
       include: {
         npcs: { select: { id: true } },
         clues: { select: { id: true } },
+        shopItems: { select: { available: true, pinned: true } },
         _count: { select: { shopItems: true } },
       },
     });
@@ -241,9 +243,14 @@ export class AdminScenarioService {
 
     const { npcs, clues, available, priceCents, pinned, ...fields } = input;
     const article = {
-      ...(available !== undefined ? { available } : {}),
+      ...shelfChange(
+        {
+          available: scenario.shopItems.some((item) => item.available),
+          pinned: scenario.shopItems.some((item) => item.pinned),
+        },
+        { available, pinned },
+      ),
       ...(priceCents !== undefined ? { priceCents } : {}),
-      ...(pinned !== undefined ? { pinned } : {}),
     };
     // L'article montre le titre et le resume de l'aventure : ils le suivent.
     const shown = {

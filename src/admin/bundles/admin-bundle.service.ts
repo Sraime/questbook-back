@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { hashImage, sniffImageType, type AssetImage } from '../../modules/assets/asset.image.js';
 import { recordAudit } from '../audit.js';
+import { newShelf, shelfChange } from '../shelf.js';
 import type { CreateBundleInput, UpdateBundleInput } from './admin-bundle.schemas.js';
 
 /// Une image de couverture se regarde en vignette et sur une page d'article :
@@ -77,6 +78,7 @@ export class AdminBundleService {
   async create(adminId: string, input: CreateBundleInput): Promise<AdminBundle> {
     const image = decodeImage(input.image);
     await this.assertContents(input.assetItemIds, input.scenarioIds);
+    const shelf = newShelf(input);
     const last = await this.prisma.shopItem.aggregate({ _max: { sortOrder: true } });
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -90,8 +92,7 @@ export class AdminBundleService {
           image: new Uint8Array(image.bytes),
           imageType: image.type,
           imageHash: image.hash,
-          available: input.available,
-          pinned: input.pinned,
+          ...shelf,
           sortOrder: (last._max.sortOrder ?? 0) + 1,
         },
       });
@@ -107,8 +108,7 @@ export class AdminBundleService {
           title: input.title,
           assets: input.assetItemIds.length,
           scenarios: input.scenarioIds.length,
-          available: input.available,
-          pinned: input.pinned,
+          ...shelf,
         },
       });
 
@@ -131,6 +131,7 @@ export class AdminBundleService {
       input.scenarioIds ??
       bundle.bundleEntries.flatMap((entry) => (entry.scenarioId ? [entry.scenarioId] : []));
     const contentsChanged = input.assetItemIds !== undefined || input.scenarioIds !== undefined;
+    const shelf = shelfChange(bundle, input);
 
     if (contentsChanged) {
       await this.assertContents(assetItemIds, scenarioIds);
@@ -143,8 +144,7 @@ export class AdminBundleService {
           ...(input.title !== undefined ? { title: input.title } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
-          ...(input.available !== undefined ? { available: input.available } : {}),
-          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...shelf,
           ...(image
             ? {
                 image: new Uint8Array(image.bytes),
@@ -170,8 +170,7 @@ export class AdminBundleService {
           ...(contentsChanged
             ? { assets: assetItemIds.length, scenarios: scenarioIds.length }
             : {}),
-          ...(input.available !== undefined ? { available: input.available } : {}),
-          ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+          ...shelf,
         },
       });
     });
