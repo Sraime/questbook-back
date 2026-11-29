@@ -941,10 +941,32 @@ publication des conditions — personne ne les a acceptées, et supposer le
 contraire serait signer à leur place.
 
 `POST /auth/terms` est sans corps : il n'y a rien à nuancer dans un
-consentement, et la version acceptée se déduit de la date, seule publiée ce
-jour-là. Il est idempotent **sans réécrire la date** : une app relancée deux
-fois sur un réseau capricieux ne doit pas déplacer le moment où le compte a
-dit oui.
+consentement. Il enregistre l'accord aux **versions en vigueur** des
+conditions d'utilisation et de la politique de confidentialité
+(`users.terms_version`, `users.privacy_version`). Il est idempotent **sans
+réécrire la date** : une app relancée deux fois sur un réseau capricieux ne
+doit pas déplacer le moment où le compte a dit oui.
+
+#### Publier une nouvelle version d'un texte
+
+La version d'un texte est sa date d'entrée en vigueur, celle que sa page
+affiche sous le titre. `src/modules/auth/legal.ts` publie les deux, et un
+test refuse qu'elles divergent de `web/`. Publier, c'est donc changer **dans
+la même PR** la date de la page et celle de `legalVersions`.
+
+Dès le déploiement, tout compte qui avait accepté l'ancienne version reçoit
+`termsAcceptedAt: null` : l'app lui redemande son accord à l'ouverture
+suivante, puisque `restoreSession` relit le profil à chaque lancement. Les
+versions de l'app déjà publiées le font aussi, sans mise à jour — elles ne
+connaissent que ce champ. `legalChanges` dit en plus quels textes ont changé
+(`terms`, `privacy`), pour que l'écran ne se contente pas de tout
+représenter comme neuf ; il est vide pour un compte qui n'a jamais rien
+accepté.
+
+Une faute corrigée ne mérite pas de nouvelle version : redemander son accord
+à tout le monde pour une virgule userait le geste. Les deux pages promettent
+qu'un changement de fond sera « soumis dans l'application avant d'entrer en
+vigueur » : c'est ce mécanisme qui tient la promesse.
 
 ### Personnages
 
