@@ -126,6 +126,8 @@ describe('the file of an account', () => {
 
     await prisma.gameSession.create({
       data: {
+        id: 'premiere-seance',
+        seriesId: 'premiere-seance',
         tableId: table.id,
         title: 'Premiere seance',
         startsAt: new Date(),

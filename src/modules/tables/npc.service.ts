@@ -67,10 +67,10 @@ export class NpcService {
     const [scenario, rows, tokenRows] = await Promise.all([
       this.scenarioNpcs(session.scenarioId),
       this.prisma.sessionNpc.findMany({
-        where: { sessionId },
+        where: { sessionId: session.seriesId },
         orderBy: { createdAt: 'asc' },
       }),
-      this.prisma.sessionNpcToken.findMany({ where: { sessionId } }),
+      this.prisma.sessionNpcToken.findMany({ where: { sessionId: session.seriesId } }),
     ]);
     const tokens = new Map(tokenRows.map((row) => [row.npcId, row.token]));
     const tokenOf = (id: string) => tokens.get(id) ?? null;
@@ -99,7 +99,7 @@ export class NpcService {
     npcId: string,
     token: string | null,
   ): Promise<SessionNpcDto> {
-    await this.requireGameMasterOfSession(userId, sessionId);
+    const { seriesId } = await this.requireGameMasterOfSession(userId, sessionId);
 
     const npc = (await this.list(userId, sessionId)).find((each) => each.id === npcId);
     if (!npc) {
@@ -114,11 +114,11 @@ export class NpcService {
         ?.token != null;
 
     if (token === null && !authored) {
-      await this.prisma.sessionNpcToken.deleteMany({ where: { sessionId, npcId } });
+      await this.prisma.sessionNpcToken.deleteMany({ where: { sessionId: seriesId, npcId } });
     } else {
       await this.prisma.sessionNpcToken.upsert({
-        where: { sessionId_npcId: { sessionId, npcId } },
-        create: { sessionId, npcId, token },
+        where: { sessionId_npcId: { sessionId: seriesId, npcId } },
+        create: { sessionId: seriesId, npcId, token },
         update: { token },
       });
     }
@@ -131,11 +131,11 @@ export class NpcService {
     sessionId: string,
     input: CreateNpcInput,
   ): Promise<SessionNpcDto> {
-    await this.requireGameMasterOfSession(userId, sessionId);
+    const { seriesId } = await this.requireGameMasterOfSession(userId, sessionId);
 
     const row = await this.prisma.sessionNpc.create({
       data: {
-        sessionId,
+        sessionId: seriesId,
         name: input.name,
         description: input.description ?? '',
       },
@@ -150,8 +150,8 @@ export class NpcService {
     npcId: string,
     input: PatchNpcInput,
   ): Promise<SessionNpcDto> {
-    await this.requireGameMasterOfSession(userId, sessionId);
-    await this.requireInSession(sessionId, npcId);
+    const { seriesId } = await this.requireGameMasterOfSession(userId, sessionId);
+    await this.requireInSeries(seriesId, npcId);
 
     const row = await this.prisma.sessionNpc.update({
       where: { id: npcId },
@@ -161,31 +161,34 @@ export class NpcService {
       },
     });
     const token = await this.prisma.sessionNpcToken.findUnique({
-      where: { sessionId_npcId: { sessionId, npcId } },
+      where: { sessionId_npcId: { sessionId: seriesId, npcId } },
     });
 
     return toDto(row, token?.token ?? null);
   }
 
   async remove(userId: string, sessionId: string, npcId: string): Promise<void> {
-    await this.requireGameMasterOfSession(userId, sessionId);
-    await this.requireInSession(sessionId, npcId);
+    const { seriesId } = await this.requireGameMasterOfSession(userId, sessionId);
+    await this.requireInSeries(seriesId, npcId);
 
     await this.prisma.$transaction([
-      this.prisma.sessionNpcToken.deleteMany({ where: { sessionId, npcId } }),
+      this.prisma.sessionNpcToken.deleteMany({ where: { sessionId: seriesId, npcId } }),
       this.prisma.sessionNpc.delete({ where: { id: npcId } }),
     ]);
   }
 
   /// 404 rather than 403 for a session the caller cannot see, like everywhere
   /// else: a caller must not be able to probe which ids exist.
+  ///
+  /// Les PNJ sont ceux de la suite, ranges sous `seriesId` : c'est lui, et non
+  /// l'id de la soiree, que les requetes qui suivent doivent viser.
   private async requireGameMasterOfSession(
     userId: string,
     sessionId: string,
-  ): Promise<{ scenarioId: string | null }> {
+  ): Promise<{ scenarioId: string | null; seriesId: string }> {
     const session = await this.prisma.gameSession.findUnique({
       where: { id: sessionId },
-      select: { tableId: true, scenarioId: true },
+      select: { tableId: true, scenarioId: true, seriesId: true },
     });
 
     if (!session) {
@@ -194,7 +197,7 @@ export class NpcService {
 
     await requireGameMaster(this.prisma, userId, session.tableId);
 
-    return { scenarioId: session.scenarioId };
+    return { scenarioId: session.scenarioId, seriesId: session.seriesId };
   }
 
   private async scenarioNpcs(
@@ -222,13 +225,13 @@ export class NpcService {
   /// A character read from the scenario is a case of its own: it exists, the
   /// game master is looking straight at it, and answering «not found» would
   /// send him hunting for a bug. It is simply not his to rewrite.
-  private async requireInSession(sessionId: string, npcId: string): Promise<void> {
+  private async requireInSeries(seriesId: string, npcId: string): Promise<void> {
     const npc = await this.prisma.sessionNpc.findUnique({
       where: { id: npcId },
       select: { sessionId: true },
     });
 
-    if (npc && npc.sessionId === sessionId) return;
+    if (npc && npc.sessionId === seriesId) return;
 
     const fromCatalogue = await this.prisma.scenarioNpc.findUnique({
       where: { id: npcId },

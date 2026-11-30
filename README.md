@@ -1074,7 +1074,7 @@ la supprimer.
 | Méthode  | Route                                          | Description                                       |
 | -------- | ---------------------------------------------- | ------------------------------------------------- |
 | `GET`    | `/tables/:id/sessions`                         | Sessions de la table                              |
-| `POST`   | `/tables/:id/sessions`                         | Proposer une session (MJ, 201)                    |
+| `POST`   | `/tables/:id/sessions`                         | Proposer une session (MJ, 201), `continuesSessionId` pour une suite |
 | `GET`    | `/sessions/:id`                                | Détail et réponses de chacun                      |
 | `PATCH`  | `/sessions/:id`                                | Titre, description, date, lieu, scénario (MJ) |
 | `DELETE` | `/sessions/:id`                                | Annulation — la session reste visible             |
@@ -1120,6 +1120,35 @@ Le champ `nextSessionAt` d'une table ne désigne **que** des séances à venir, 
 vaut `null` s'il n'y en a aucune. Rien ne fait changer de statut une session une
 fois qu'elle a eu lieu : sans ce filtre, la plus ancienne séance `scheduled`
 resterait éternellement en tête et masquerait celle que les joueurs attendent.
+
+#### Les suites : plusieurs soirées, une seule préparation
+
+Un scénario dure rarement une soirée. `POST /tables/:id/sessions` accepte un
+`continuesSessionId` : la nouvelle séance poursuit alors celle-là, et partage
+**tout** ce que le MJ a préparé avec elle — PNJ et leurs pions, indices et à qui
+ils ont été ouverts, plateau, scénario. Modifier l'un depuis n'importe quelle
+séance de la suite le modifie pour toutes.
+
+Rien n'est copié. Chaque séance porte un `seriesId`, l'id de la première de sa
+suite, et c'est sous cet id, non sous celui de la soirée, que les ressources sont
+rangées : les colonnes `session_id` de `session_npcs`, `session_npc_tokens`,
+`session_clues`, `scenario_clue_access` et `session_boards` désignent donc la
+suite. Une séance qui ne poursuit rien porte son propre id, ce qui a permis à la
+migration de ne déplacer aucune ligne. La première séance peut porter ces
+ressources sans risque, car une séance n'est jamais effacée seule : on
+l'annule, et seule la suppression de la table emporte tout.
+
+Restent propres à chaque soirée : les réponses des joueurs et le pion de leur
+investigateur, le lien de projection, les notifications.
+
+- Seule une séance **de la même table**, **qui a commencé** et **pas annulée**
+  se poursuit (404 sinon pour une autre table, 409 pour le reste). N'importe
+  laquelle de la suite convient, puisqu'elles partagent tout ; l'app ne propose
+  que la plus récente de chaque suite.
+- Le scénario est celui de la suite. En demander un autre à la création répond
+  400 ; le changer par `PATCH` le change pour toutes les séances de la suite, et
+  reprend les indices du scénario partagés.
+- Un joueur garde, d'une soirée à la suivante, les indices qu'on lui a ouverts.
 
 #### Les indices, et le premier destinataire du schéma
 

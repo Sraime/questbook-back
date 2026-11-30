@@ -262,6 +262,16 @@ model GameSession {
   /// tient voit la partie. Un seul a la fois, en generer un autre revoque
   /// celui-ci. Il ne vaut que pendant la seance, d'ou aucune date a lui.
   projectionTokenHash String?  @unique @map("projection_token_hash")
+  /// La suite a laquelle la seance appartient, nommee par l'id de sa premiere
+  /// seance : une seance qui ne poursuit rien porte le sien. Tout ce que le MJ
+  /// prepare (PNJ, indices et leurs partages, plateau) est range sous cet id,
+  /// pas sous celui de la soiree, si bien que les seances d'une suite le
+  /// partagent sans rien copier. Le scenario, lui, est recopie sur chacune et
+  /// change pour toutes a la fois.
+  ///
+  /// Une seance n'est jamais effacee seule, seulement annulee : la premiere
+  /// d'une suite peut donc porter ses ressources sans risquer de les emporter.
+  seriesId    String   @map("series_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -275,6 +285,7 @@ model GameSession {
   board              SessionBoard?
 
   @@index([tableId, startsAt])
+  @@index([seriesId])
   @@map("game_sessions")
 }
 
