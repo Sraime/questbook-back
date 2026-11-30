@@ -16,6 +16,7 @@ import {
   patchNpcSchema,
   patchSessionSchema,
   replaceBoardSchema,
+  replaceBoardSetSchema,
   sessionAttendeeParamsSchema,
   sessionClueParamsSchema,
   sessionIdParamsSchema,
@@ -254,7 +255,7 @@ const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
     '/:id/board',
     { schema: { params: sessionIdParamsSchema, body: replaceBoardSchema } },
     async (request) => {
-      const board = await boards.replace(
+      const { board, set } = await boards.replace(
         request.user.sub,
         request.params.id,
         request.body,
@@ -263,8 +264,34 @@ const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
       // After the write, never before: a listener told of a move the database
       // then refused would be showing a board that does not exist.
       app.boardLive.publish(request.params.id, board);
+      app.boardLive.publishSet(request.params.id, set);
 
       return board;
+    },
+  );
+
+  // Tous les plateaux que le MJ prepare. Lus et ecrits par lui seul : leurs
+  // noms disent ce qui attend la table.
+  app.get(
+    '/:id/boards',
+    { schema: { params: sessionIdParamsSchema } },
+    async (request) => boards.getSet(request.user.sub, request.params.id),
+  );
+
+  app.put(
+    '/:id/boards',
+    { schema: { params: sessionIdParamsSchema, body: replaceBoardSetSchema } },
+    async (request) => {
+      const { board, set } = await boards.replaceSet(
+        request.user.sub,
+        request.params.id,
+        request.body,
+      );
+
+      app.boardLive.publish(request.params.id, board);
+      app.boardLive.publishSet(request.params.id, set);
+
+      return set;
     },
   );
 
@@ -320,9 +347,9 @@ const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
     async (socket, request) => {
       const sessionId = request.params.id;
 
-      let board;
+      let snapshot;
       try {
-        board = await boards.get(request.user.sub, sessionId);
+        snapshot = await boards.snapshot(request.user.sub, sessionId);
       } catch (error) {
         // La poignee de main a deja abouti : on ne peut plus repondre 404, il
         // ne reste qu'a dire pourquoi et raccrocher.
@@ -337,13 +364,15 @@ const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
         return;
       }
 
-      app.boardLive.join(sessionId, socket);
+      const { board, set } = snapshot;
+      app.boardLive.join(sessionId, socket, set !== null);
       socket.on('close', () => app.boardLive.leave(sessionId, socket));
       // Sans cela, une connexion coupee sans fermeture propre resterait dans
       // la salle et chaque poussee tenterait de l'atteindre.
       socket.on('error', () => app.boardLive.leave(sessionId, socket));
 
       socket.send(JSON.stringify({ type: 'board', board }));
+      if (set) socket.send(JSON.stringify({ type: 'boards', set }));
     },
   );
 };

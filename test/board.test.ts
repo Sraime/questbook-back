@@ -205,6 +205,93 @@ describe('session board', () => {
   });
 });
 
+const readSet = (as: SignedInUser, sessionId: string) =>
+  context.app.inject({
+    method: 'GET',
+    url: `/api/v1/sessions/${sessionId}/boards`,
+    headers: as.authHeader,
+  });
+
+const pushSet = (as: SignedInUser, sessionId: string, payload: Record<string, unknown>) =>
+  context.app.inject({
+    method: 'PUT',
+    url: `/api/v1/sessions/${sessionId}/boards`,
+    headers: as.authHeader,
+    payload,
+  });
+
+const crypt = { id: 'crypte', name: 'Embuscade dans la crypte', tokens: twoTokens, mapId: 'crypte' };
+const manor = { id: 'manoir', name: 'Le manoir', tokens: oneToken, mapId: null };
+
+describe('session board set', () => {
+  it('shows a single board pushed by an older app as one board', async () => {
+    // L'app la convertit sous le meme id : les deux ne se dedoublent pas.
+    const { gm, sessionId } = await tableWithSession();
+    await pushBoard(gm, sessionId, { tokens: oneToken, mapId: 'grille' });
+
+    const response = await readSet(gm, sessionId);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      currentBoardId: 'principal',
+      boards: [{ id: 'principal', name: 'Plateau principal', tokens: oneToken, mapId: 'grille' }],
+      revision: 1,
+    });
+  });
+
+  it('shows the players the current board, and only that one', async () => {
+    const { gm, player, sessionId } = await tableWithSession();
+
+    const pushed = await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'manoir' });
+    expect(pushed.statusCode).toBe(200);
+    expect((await readBoard(player, sessionId)).json()).toMatchObject({ tokens: oneToken, mapId: null });
+
+    // Changer de plateau courant, c'est la meme ecriture avec un autre id.
+    await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'crypte' });
+    const seen = (await readBoard(player, sessionId)).json();
+    expect(seen).toMatchObject({ tokens: twoTokens, mapId: 'crypte', revision: 2 });
+    // Les noms preparent la suite : ils ne sortent jamais vers un joueur.
+    expect(JSON.stringify(seen)).not.toContain('Embuscade');
+  });
+
+  it('keeps every board out of a player’s reach', async () => {
+    const { gm, player, sessionId } = await tableWithSession();
+    await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'manoir' });
+
+    expect((await readSet(player, sessionId)).statusCode).toBe(403);
+    expect(
+      (await pushSet(player, sessionId, { boards: [manor], currentBoardId: 'manoir' })).statusCode,
+    ).toBe(403);
+  });
+
+  it('lets an older app move the current board without losing the others', async () => {
+    const { gm, sessionId } = await tableWithSession();
+    await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'manoir' });
+
+    await pushBoard(gm, sessionId, { tokens: twoTokens, mapId: 'grille' });
+
+    expect((await readSet(gm, sessionId)).json()).toMatchObject({
+      currentBoardId: 'manoir',
+      boards: [
+        { id: 'manoir', name: 'Le manoir', tokens: twoTokens, mapId: 'grille' },
+        crypt,
+      ],
+    });
+  });
+
+  it('refuses a current board that is not among the boards', async () => {
+    const { gm, sessionId } = await tableWithSession();
+
+    expect(
+      (await pushSet(gm, sessionId, { boards: [manor], currentBoardId: 'crypte' })).statusCode,
+    ).toBe(400);
+    expect(
+      (await pushSet(gm, sessionId, { boards: [manor, manor], currentBoardId: 'manoir' })).statusCode,
+    ).toBe(400);
+    expect((await pushSet(gm, sessionId, { boards: [], currentBoardId: 'manoir' })).statusCode).toBe(400);
+  });
+});
+
 describe('session board, live', () => {
   /// Un vrai socket, sur un vrai port : `inject` ne sait pas basculer en
   /// WebSocket, et une doublure ne dirait rien de la poignee de main ni de
@@ -446,5 +533,36 @@ describe('session board, live', () => {
 
       socket.close();
       await closed(socket);
+    });
+
+  it('tells every device of the game master which board is current, and no player',
+    async () => {
+      const { gm, player, sessionId } = await tableWithSession();
+      await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'manoir' });
+
+      const base = await listen();
+      const tablet = connect(base, sessionId, gm);
+      const watcher = connect(base, sessionId, player);
+      const heardOnTablet = everythingHeard(tablet);
+      const heardByPlayer = everythingHeard(watcher);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // A l'ouverture : le plateau courant pour tous, les plateaux au MJ.
+      expect(heardOnTablet.map((m) => JSON.parse(m).type)).toEqual(['board', 'boards']);
+      expect(heardByPlayer.map((m) => JSON.parse(m).type)).toEqual(['board']);
+
+      await pushSet(gm, sessionId, { boards: [manor, crypt], currentBoardId: 'crypte' });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(JSON.parse(heardOnTablet.at(-1)!)).toMatchObject({
+        type: 'boards',
+        set: { currentBoardId: 'crypte', revision: 2 },
+      });
+      expect(heardByPlayer.map((m) => JSON.parse(m).type)).toEqual(['board', 'board']);
+      expect(heardByPlayer.join()).not.toContain('Embuscade');
+
+      tablet.close();
+      watcher.close();
+      await Promise.all([closed(tablet), closed(watcher)]);
     });
 });
