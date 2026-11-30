@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import type { SessionBoardDto } from './board.service.js';
+import type { BoardSetDto, SessionBoardDto } from './board.service.js';
 import { publicBoard } from '../projection/projection.board.js';
 
 /// Who is currently watching which board, in memory.
@@ -21,12 +21,36 @@ export class BoardLiveRegistry {
   /// nettoye, et le MJ doit pouvoir les couper sans toucher a sa table.
   private readonly projectors = new Map<string, Set<WebSocket>>();
 
-  join(sessionId: string, socket: WebSocket): void {
+  /// Les appareils du MJ, en plus de leur place dans la salle : eux seuls
+  /// recoivent tous les plateaux, noms compris. Un MJ qui change de plateau
+  /// sur sa tablette le voit changer sur son telephone.
+  private readonly masters = new Map<string, Set<WebSocket>>();
+
+  join(sessionId: string, socket: WebSocket, isGameMaster = false): void {
     add(this.rooms, sessionId, socket);
+    if (isGameMaster) add(this.masters, sessionId, socket);
   }
 
   leave(sessionId: string, socket: WebSocket): void {
     remove(this.rooms, sessionId, socket);
+    remove(this.masters, sessionId, socket);
+  }
+
+  /// Tous les plateaux, aux seuls appareils du MJ. Celui qui vient d'ecrire
+  /// les recoit aussi : c'est a lui de reconnaitre sa propre poussee, a sa
+  /// revision.
+  publishSet(sessionId: string, set: BoardSetDto): void {
+    const room = this.masters.get(sessionId);
+    if (!room) return;
+
+    const payload = JSON.stringify({ type: 'boards', set });
+    for (const socket of [...room]) {
+      try {
+        socket.send(payload);
+      } catch {
+        this.leave(sessionId, socket);
+      }
+    }
   }
 
   joinProjection(sessionId: string, socket: WebSocket): void {
