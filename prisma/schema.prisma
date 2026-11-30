@@ -28,18 +28,18 @@ model User {
   /// Nulle pour un compte Apple qui n'a pas partage son adresse. Rien n'en
   /// depend plus : une table se rejoint par le code du lien, pas par
   /// l'adresse a laquelle il a ete envoye.
-  email       String?  @unique
-  displayName String?  @map("display_name")
+  email               String?   @unique
+  displayName         String?   @map("display_name")
   /// Quand le joueur a choisi son pseudo, ou garde celui que son fournisseur
   /// proposait. Nul pour un compte neuf : le nom que Google transmet est
   /// souvent le vrai nom, et c'est lui que verraient les autres tables si
   /// l'app ne demandait rien. Les comptes anterieurs a la question ont ete
   /// marques par leur migration, puisqu'ils jouaient deja sous ce nom.
   displayNameChosenAt DateTime? @map("display_name_chosen_at")
-  pictureUrl  String?  @map("picture_url")
-  locale      String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  pictureUrl          String?   @map("picture_url")
+  locale              String?
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   /// Quand ce compte a accepté pour la derniere fois les conditions
   /// d'utilisation et la politique de confidentialité. Nul tant qu'il ne l'a
@@ -65,10 +65,10 @@ model User {
   characters    Character[]
   refreshTokens RefreshToken[]
 
-  ownedTables         GameTable[]          @relation("TableOwner")
+  ownedTables         GameTable[]            @relation("TableOwner")
   memberships         TableMember[]
-  sentInvitations     TableInvitation[]    @relation("InvitationSender")
-  receivedInvitations TableInvitation[]    @relation("InvitationRecipient")
+  sentInvitations     TableInvitation[]      @relation("InvitationSender")
+  receivedInvitations TableInvitation[]      @relation("InvitationRecipient")
   attendances         SessionAttendance[]
   clueAccess          SessionClueAccess[]
   scenarioClueAccess  ScenarioClueAccess[]
@@ -77,10 +77,10 @@ model User {
   scenarioOwnerships  ScenarioOwnership[]
   shopItemOwnerships  ShopItemOwnership[]
   couponRedemptions   ShopCouponRedemption[]
-  reportsFiled        Report[]             @relation("ReportAuthor")
-  reportsAbout        Report[]             @relation("ReportedUser")
-  blocksMade          UserBlock[]          @relation("BlockAuthor")
-  blocksAgainst       UserBlock[]          @relation("BlockedUser")
+  reportsFiled        Report[]               @relation("ReportAuthor")
+  reportsAbout        Report[]               @relation("ReportedUser")
+  blocksMade          UserBlock[]            @relation("BlockAuthor")
+  blocksAgainst       UserBlock[]            @relation("BlockedUser")
 
   @@map("users")
 }
@@ -248,16 +248,16 @@ model TableInvitation {
 }
 
 model GameSession {
-  id          String   @id @default(uuid())
-  tableId     String   @map("table_id")
-  title       String
-  description String?
-  startsAt    DateTime @map("starts_at")
-  location    String
-  status      String   @default("scheduled")
+  id                  String   @id @default(uuid())
+  tableId             String   @map("table_id")
+  title               String
+  description         String?
+  startsAt            DateTime @map("starts_at")
+  location            String
+  status              String   @default("scheduled")
   /// Optional catalogue scenario the evening is based on. Dropping the
   /// catalogue row must not erase the session, hence SetNull.
-  scenarioId  String?  @map("scenario_id")
+  scenarioId          String?  @map("scenario_id")
   /// Le lien public qui projette le plateau, hache comme tout jeton : qui le
   /// tient voit la partie. Un seul a la fois, en generer un autre revoque
   /// celui-ci. Il ne vaut que pendant la seance, d'ou aucune date a lui.
@@ -271,9 +271,9 @@ model GameSession {
   ///
   /// Une seance n'est jamais effacee seule, seulement annulee : la premiere
   /// d'une suite peut donc porter ses ressources sans risquer de les emporter.
-  seriesId    String   @map("series_id")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  seriesId            String   @map("series_id")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   table              GameTable            @relation(fields: [tableId], references: [id], onDelete: Cascade)
   scenario           Scenario?            @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
@@ -316,8 +316,8 @@ model SessionNpc {
 /// yet is exactly who he wants on the board. `npcId` is therefore either a
 /// `session_npcs` row or a `scenario_npcs` one, and carries no foreign key.
 model SessionNpcToken {
-  sessionId String @map("session_id")
-  npcId     String @map("npc_id")
+  sessionId String  @map("session_id")
+  npcId     String  @map("npc_id")
   /// `null` is a choice, not an absence: « Aucun » on a scenario character
   /// whose author gave it a token. Without the row, that token applies.
   token     String?
@@ -390,11 +390,11 @@ model Scenario {
   createdAt              DateTime @default(now()) @map("created_at")
   updatedAt              DateTime @updatedAt @map("updated_at")
 
-  npcs       ScenarioNpc[]
-  clues      ScenarioClue[]
-  ownerships ScenarioOwnership[]
-  sessions   GameSession[]
-  shopItems  ShopItem[]
+  npcs          ScenarioNpc[]
+  clues         ScenarioClue[]
+  ownerships    ScenarioOwnership[]
+  sessions      GameSession[]
+  shopItems     ShopItem[]
   bundleEntries ShopBundleEntry[]
 
   @@map("scenarios")
@@ -408,11 +408,11 @@ model Scenario {
 /// session says which scenario it plays. Copying it in would freeze the
 /// catalogue's corrections out of evenings already scheduled.
 model ScenarioNpc {
-  id          String @id @default(uuid())
-  scenarioId  String @map("scenario_id")
-  sortOrder   Int    @map("sort_order")
+  id          String  @id @default(uuid())
+  scenarioId  String  @map("scenario_id")
+  sortOrder   Int     @map("sort_order")
   name        String
-  description String @default("") @db.Text
+  description String  @default("") @db.Text
   /// The token the author meant for it, `asset:<key>` or `socle:<color>`. A
   /// session starts from it, and the game master may still pick another.
   token       String?
@@ -506,11 +506,11 @@ model ShopItem {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  scenario       Scenario?           @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
-  ownerships     ShopItemOwnership[]
-  bundleEntries  ShopBundleEntry[]   @relation("BundleContent")
-  includedIn     ShopBundleEntry[]   @relation("BundledAsset")
-  coupons        ShopCoupon[]
+  scenario      Scenario?           @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+  ownerships    ShopItemOwnership[]
+  bundleEntries ShopBundleEntry[]   @relation("BundleContent")
+  includedIn    ShopBundleEntry[]   @relation("BundledAsset")
+  coupons       ShopCoupon[]
 
   @@index([sortOrder])
   @@map("shop_items")
@@ -674,12 +674,21 @@ model ScenarioOwnership {
 /// adding a field to a pawn needs no migration here. `revision` climbs by one
 /// on each push, which lets a listener drop a message that arrives out of
 /// order.
+///
+/// Le MJ prepare plusieurs plateaux, et la table n'en voit qu'un. `boards`
+/// les porte tous, en JSON opaque comme les pions, avec leur nom : un nom
+/// comme « Embuscade dans la crypte » trahirait la suite, il ne sort donc
+/// jamais vers un joueur. `tokens` et `mapId` restent la copie du plateau
+/// courant, celle que lisent les joueurs et la projection. Nuls tant que le
+/// MJ n'a pousse qu'un plateau unique, par une app d'avant.
 model SessionBoard {
-  sessionId String   @id @map("session_id")
-  tokens    String   @default("[]") @db.Text
-  mapId     String?  @map("map_id")
-  revision  Int      @default(0)
-  updatedAt DateTime @updatedAt @map("updated_at")
+  sessionId      String   @id @map("session_id")
+  tokens         String   @default("[]") @db.Text
+  mapId          String?  @map("map_id")
+  boards         String?  @db.Text
+  currentBoardId String?  @map("current_board_id")
+  revision       Int      @default(0)
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   session GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 

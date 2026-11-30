@@ -133,21 +133,68 @@ export const sessionClueParamsSchema = z.object({
 ///
 /// The ceiling is a guard against a runaway client, not a design limit — a
 /// hundred kilobytes is several hundred pawns.
+const boardTokensSchema = z
+  .string()
+  .max(100_000)
+  .refine((value) => {
+    try {
+      return Array.isArray(JSON.parse(value));
+    } catch {
+      return false;
+    }
+  }, { message: 'tokens must be a JSON array' });
+
+const boardMapIdSchema = z.string().trim().min(1).max(120).nullish();
+
 export const replaceBoardSchema = z.object({
-  tokens: z
-    .string()
-    .max(100_000)
-    .refine((value) => {
-      try {
-        return Array.isArray(JSON.parse(value));
-      } catch {
-        return false;
-      }
-    }, { message: 'tokens must be a JSON array' }),
-  mapId: z.string().trim().min(1).max(120).nullish(),
+  tokens: boardTokensSchema,
+  mapId: boardMapIdSchema,
 });
 
 export type ReplaceBoardInput = z.infer<typeof replaceBoardSchema>;
+
+/// Tous les plateaux d'une suite, pousses d'un bloc comme le plateau seul :
+/// l'appareil du MJ en detient la verite, et une difference perdue en route
+/// les laisserait diverger.
+///
+/// L'id vient de l'app, qui cree un plateau hors ligne. Les plafonds gardent
+/// le corps sous le megaoctet que Fastify accepte : vingt plateaux suffisent
+/// a une campagne, et la somme des pions est bornee a part, un plateau seul
+/// pouvant deja en porter plusieurs centaines.
+export const replaceBoardSetSchema = z
+  .object({
+    boards: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(64),
+          name: z.string().trim().min(1).max(60),
+          tokens: boardTokensSchema,
+          mapId: boardMapIdSchema,
+        }),
+      )
+      .min(1)
+      .max(20),
+    currentBoardId: z.string().trim().min(1).max(64),
+  })
+  .superRefine((value, ctx) => {
+    const ids = new Set(value.boards.map((board) => board.id));
+    if (ids.size !== value.boards.length) {
+      ctx.addIssue({ code: 'custom', path: ['boards'], message: 'board ids must be unique' });
+    }
+    if (!ids.has(value.currentBoardId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['currentBoardId'],
+        message: 'currentBoardId must name one of the boards',
+      });
+    }
+    const size = value.boards.reduce((sum, board) => sum + board.tokens.length, 0);
+    if (size > 800_000) {
+      ctx.addIssue({ code: 'custom', path: ['boards'], message: 'boards are too large' });
+    }
+  });
+
+export type ReplaceBoardSetInput = z.infer<typeof replaceBoardSetSchema>;
 
 export const tableIdParamsSchema = z.object({ id: idSchema });
 

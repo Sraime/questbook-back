@@ -1096,6 +1096,8 @@ la supprimer.
 | `GET`    | `/sessions/:id/board`                          | Le plateau, lisible par toute la table            |
 | `PUT`    | `/sessions/:id/board`                          | Le remplacer entier (MJ)                          |
 | `GET`    | `/sessions/:id/board/live`                     | WebSocket : le plateau, puis chaque poussée       |
+| `GET`    | `/sessions/:id/boards`                         | Tous les plateaux préparés, et le courant (MJ)    |
+| `PUT`    | `/sessions/:id/boards`                         | Les remplacer d'un bloc, courant compris (MJ)     |
 | `GET`    | `/sessions/:id/projection`                     | `{ "active" }` : un lien de projection vaut-il (MJ) |
 | `POST`   | `/sessions/:id/projection`                     | Un nouveau lien public, qui révoque l'ancien (MJ, 201) |
 | `DELETE` | `/sessions/:id/projection`                     | Arrêter la projection (MJ, 204)                   |
@@ -1270,6 +1272,25 @@ Trois conséquences :
 Un plateau jamais poussé répond **un plateau vide, pas un 404** : la session
 existe, et un joueur peut l'ouvrir avant que le MJ ait posé quoi que ce soit.
 
+##### Plusieurs plateaux, un seul à l'écran
+
+Le MJ prépare ses situations à l'avance, chacune sur son plateau nommé, et la
+table n'en voit qu'un : le **plateau courant**. `GET`/`PUT
+/sessions/:id/boards` lisent et remplacent **tous les plateaux d'un bloc**,
+avec `currentBoardId` — changer de plateau en partie n'est rien d'autre que
+cette écriture avec un autre id. Réservées au MJ : un nom comme « Embuscade
+dans la crypte » trahit la suite.
+
+Tout tient dans la même ligne de `session_boards` : `boards` porte le JSON de
+la liste, et `tokens`/`mapId` restent **la copie du plateau courant**. C'est
+ce qui laisse `GET /board`, le canal temps réel et la projection inchangés —
+aucun d'eux ne lit jamais un plateau que la table ne doit pas voir.
+
+Une app d'avant ne connaît qu'un plateau. Son `PUT /board` remplace le
+courant et laisse les autres en place ; et une ligne qu'elle seule a écrite
+se lit comme un plateau unique, `principal`, que la nouvelle app convertit
+sous le même id au lieu de le dédoubler.
+
 ##### Le canal temps réel
 
 `GET /sessions/:id/board/live` est une **WebSocket** (`@fastify/websocket`),
@@ -1278,6 +1299,12 @@ main est une requête HTTP comme une autre. Elle envoie d'abord le plateau
 entier, puis un message `{ "type": "board", "board": … }` à chaque poussée du
 MJ. Sans ce premier message, le client devrait aussi appeler `GET` et verrait un
 plateau vide jusqu'au geste suivant.
+
+Les appareils du MJ reçoivent en plus `{ "type": "boards", "set": … }`, à
+l'ouverture puis à chaque écriture : tous les plateaux et le courant. C'est ce
+qui fait qu'un MJ changeant de plateau sur sa tablette le voit changer sur son
+téléphone. L'appareil qui vient d'écrire reçoit aussi sa propre poussée, et la
+reconnaît à sa `revision`.
 
 Le choix d'une WebSocket plutôt que d'une interrogation périodique tient au
 ressenti : un pion qu'on voit bouger trois secondes après le MJ donne
