@@ -1,6 +1,6 @@
 import type { AdminUser, PrismaClient } from '@prisma/client';
 import { unauthorized } from '../../lib/errors.js';
-import { verifyPassword } from '../../lib/password.js';
+import { DECOY_PASSWORD_HASH, verifyPassword } from '../../lib/password.js';
 import { hashToken, randomToken } from '../../lib/tokens.js';
 import { verifyTotp } from '../../lib/totp.js';
 import { recordAudit } from '../audit.js';
@@ -61,7 +61,7 @@ export class AdminAuthService {
     if (!admin || admin.disabledAt !== null) {
       // Still spend the time a real verification would, so the response does
       // not say whether the login exists.
-      await verifyPassword(credentials.password, DECOY_HASH);
+      await verifyPassword(credentials.password, DECOY_PASSWORD_HASH);
       await recordAudit(this.prisma, {
         action: 'login.failure',
         details: { reason: admin ? 'disabled' : 'unknown-login' },
@@ -191,11 +191,3 @@ export class AdminAuthService {
     });
   }
 }
-
-/// A well-formed digest of a password nobody holds. Verifying against it costs
-/// what verifying a real one costs, so an unknown login takes as long to
-/// refuse as a known one — otherwise the response time would enumerate the
-/// accounts worth attacking.
-const DECOY_HASH = `scrypt$65536$8$1$${Buffer.alloc(16).toString(
-  'base64url',
-)}$${Buffer.alloc(64).toString('base64url')}`;

@@ -27,12 +27,24 @@ const SALT_LENGTH = 16;
 /// `scrypt$N$r$p$salt$key`, everything but the marker in base64url.
 const FORMAT = 'scrypt';
 
-/// Password hashing for the handful of back office accounts.
+/// A well-formed digest of a password nobody holds. Verifying against it costs
+/// what verifying a real one costs, so an unknown login takes as long to
+/// refuse as a known one — otherwise the response time would enumerate the
+/// accounts worth attacking.
+export const DECOY_PASSWORD_HASH = [
+  FORMAT,
+  COST,
+  BLOCK_SIZE,
+  PARALLELISM,
+  Buffer.alloc(SALT_LENGTH).toString('base64url'),
+  Buffer.alloc(KEY_LENGTH).toString('base64url'),
+].join('$');
+
+/// Password hashing for the handful of back office and demo accounts.
 ///
 /// `scrypt` rather than argon2 on purpose: argon2 is a native module to build
-/// into the Docker image, and the difference between the two is academic for a
-/// login that is rate limited, locked after five failures and reachable only
-/// through an SSH tunnel. This one ships with Node.
+/// into the Docker image, and the difference between the two is academic for
+/// logins that are rate limited and few. This one ships with Node.
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_LENGTH);
   const key = await derive(password, salt);
