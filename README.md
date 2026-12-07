@@ -228,6 +228,50 @@ partagée est en revanche celle d'un compte Google existant, la connexion répon
 `409` en nommant la collision, plutôt que de tomber sur la contrainte
 d'unicité.
 
+### Comptes de démonstration
+
+`POST /auth/demo { login, password }` est la troisième porte, réservée aux
+relecteurs des stores. Google bloque la connexion à un compte Google depuis un
+lieu inhabituel — même sans double authentification — et c'est justement d'où
+ses relecteurs testent : la validation du Play Store échouait là.
+
+Le compte est un `User` sans `google_sub` ni `apple_sub` ni adresse, qui porte
+une ligne `demo_accounts` (login unique, mot de passe haché par `scrypt`).
+Pour le reste, c'est un compte comme un autre : il accepte les textes et
+choisit son pseudo à sa première connexion, reçoit les scénarios de départ, et
+se suspend depuis le backoffice.
+
+- **Aucune route ne crée ces comptes.** Un login inconnu est refusé comme un
+  mauvais mot de passe, par le même message et dans le même temps — le hachage
+  leurre de `DECOY_PASSWORD_HASH` est vérifié à sa place.
+- **Pas de verrouillage après des échecs**, contrairement au backoffice : le
+  login est écrit dans la fiche du store, et verrouiller laisserait n'importe
+  qui fermer la porte au relecteur. La route est limitée à dix essais par
+  tranche de cinq minutes, et les longueurs sont bornées avant `scrypt`.
+- **Supprimer le compte efface ses données, pas son login.** Les stores font
+  essayer la suppression : le compte renaît vide sous le même login, et le
+  relecteur suivant peut encore entrer. Une fermeture depuis le backoffice,
+  elle, supprime vraiment.
+
+Un compte se crée ou change de mot de passe sur le serveur, comme un compte
+d'administration :
+
+```bash
+npm run demo:create questbook-demo              # nouveau compte
+npm run demo:create questbook-demo -- --reset   # autre mot de passe, sessions fermées
+```
+
+Sur le VPS, compilé :
+
+```bash
+ssh -p 2222 debian@<vps> 'cd /opt/questbook && docker compose exec api \
+  node dist/admin/cli/create-demo.js questbook-demo'
+```
+
+Le login et le mot de passe se déclarent ensuite dans la Play Console
+(*Contenu de l'application → Accès à l'application*) et dans App Store
+Connect (*Informations de connexion* de la version).
+
 `APPLE_CLIENT_IDS` peut rester vide, là où `GOOGLE_CLIENT_IDS` est obligatoire :
 une API qui refuserait de démarrer faute de cette variable couperait la
 connexion Google avec. Vide, elle fait répondre `401` à la connexion Apple en
