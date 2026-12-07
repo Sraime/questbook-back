@@ -1,11 +1,15 @@
 import type { PrismaClient, User } from '@prisma/client';
 import { conflict, unauthorized } from '../../lib/errors.js';
+import { DECOY_PASSWORD_HASH, verifyPassword } from '../../lib/password.js';
 import { hashToken, randomToken } from '../../lib/tokens.js';
 import { legalVersions, pendingLegal, type LegalDocument } from './legal.js';
 import { requireNotSuspended } from './suspension.js';
 import type { AppleVerifier } from './apple-verifier.js';
 import type { GoogleVerifier } from './google-verifier.js';
 import { grantStarterScenarios } from '../scenarios/scenario.service.js';
+
+/// Lu par le joueur : l'app l'affiche tel quel sous le formulaire.
+const DEMO_REJECTED = 'Identifiant ou mot de passe incorrect.';
 
 export interface AuthTokens {
   accessToken: string;
@@ -175,6 +179,36 @@ export class AuthService {
     return { ...tokens, user: toPublicUser(user) };
   }
 
+  /// La porte des relecteurs des stores : un login et un mot de passe crees
+  /// par un administrateur, jamais par une route.
+  ///
+  /// Un seul message pour toutes les facons d'echouer, et le meme temps de
+  /// reponse pour un login inconnu : le refus ne dit pas quel compte existe.
+  /// Pas de verrouillage apres quelques echecs, contrairement au backoffice :
+  /// le login est connu de quiconque lit la fiche du store, et verrouiller
+  /// laisserait n'importe qui fermer la porte au relecteur. La limite de debit
+  /// de la route et la longueur du mot de passe suffisent.
+  async signInWithDemo(login: string, password: string): Promise<AuthResult> {
+    const account = await this.options.prisma.demoAccount.findUnique({
+      where: { login: login.trim().toLowerCase() },
+      include: { user: true },
+    });
+
+    const valid = await verifyPassword(
+      password,
+      account?.passwordHash ?? DECOY_PASSWORD_HASH,
+    );
+    if (!account || !valid) {
+      throw unauthorized(DEMO_REJECTED);
+    }
+
+    requireNotSuspended(account.user);
+    await grantStarterScenarios(this.options.prisma, account.userId);
+
+    const tokens = await this.issueTokens(account.user);
+    return { ...tokens, user: toPublicUser(account.user) };
+  }
+
   /// Rotates the refresh token: the presented one is revoked and a brand new
   /// pair is returned, so a stolen token is usable at most once.
   async refresh(refreshToken: string): Promise<AuthResult> {
@@ -232,8 +266,25 @@ export class AuthService {
   /// here. The client is the one that must say so before calling.
   ///
   /// Idempotent: deleting an account that is already gone is a success.
+  ///
+  /// Un compte de demonstration renait vide sous le meme login. Les stores
+  /// font essayer la suppression du compte : sans cela, le premier relecteur
+  /// a le faire fermerait la porte au suivant.
   async deleteAccount(userId: string): Promise<void> {
-    await this.options.prisma.user.deleteMany({ where: { id: userId } });
+    await this.options.prisma.$transaction(async (tx) => {
+      const demo = await tx.demoAccount.findUnique({ where: { userId } });
+      await tx.user.deleteMany({ where: { id: userId } });
+
+      if (demo) {
+        await tx.user.create({
+          data: {
+            demoAccount: {
+              create: { login: demo.login, passwordHash: demo.passwordHash },
+            },
+          },
+        });
+      }
+    });
   }
 
   /// Renames the account. The display name is the only thing a user may change

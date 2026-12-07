@@ -40,6 +40,23 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       app.auth.signInWithApple(request.body.identityToken, request.body.displayName),
   );
 
+  /// Les comptes de demonstration, pour les relecteurs des stores. Les
+  /// longueurs sont bornees avant d'atteindre scrypt, qui tiendrait le
+  /// processus aussi longtemps qu'on le lui demanderait.
+  app.post(
+    '/demo',
+    {
+      config: { rateLimit: { max: 10, timeWindow: '5 minutes' } },
+      schema: {
+        body: z.object({
+          login: z.string().trim().min(1).max(64),
+          password: z.string().min(1).max(128),
+        }),
+      },
+    },
+    async (request) => app.auth.signInWithDemo(request.body.login, request.body.password),
+  );
+
   app.post(
     '/refresh',
     { schema: { body: refreshTokenBody } },

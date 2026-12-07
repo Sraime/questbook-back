@@ -21,7 +21,8 @@ model User {
   /// et masquee derriere un relais prive la plupart du temps, donc rien ne
   /// permet de reconnaitre le meme humain d'un fournisseur a l'autre. Les deux
   /// colonnes sont nullables pour cette raison, et l'API refuse de creer un
-  /// compte qui n'en renseignerait aucune.
+  /// compte qui n'en renseignerait aucune. Seul un compte de demonstration
+  /// n'en a pas : il porte un `DemoAccount` a la place.
   googleSub String? @unique @map("google_sub")
   appleSub  String? @unique @map("apple_sub")
 
@@ -81,8 +82,27 @@ model User {
   reportsAbout        Report[]               @relation("ReportedUser")
   blocksMade          UserBlock[]            @relation("BlockAuthor")
   blocksAgainst       UserBlock[]            @relation("BlockedUser")
+  demoAccount         DemoAccount?
 
   @@map("users")
+}
+
+/// La troisieme porte d'entree, a cote de Google et d'Apple : un login et un
+/// mot de passe, pour les relecteurs des stores. Google bloque la connexion a
+/// un compte Google depuis un lieu inhabituel, et c'est justement d'ou
+/// testent ses relecteurs.
+///
+/// Aucune route ne cree ces comptes : `src/admin/cli/create-demo.ts`, sur le
+/// serveur, en est la seule source. Un joueur passe par Google ou Apple.
+model DemoAccount {
+  userId       String   @id @map("user_id")
+  login        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("demo_accounts")
 }
 
 /// Refresh tokens are stored hashed: a database leak must not hand out live
