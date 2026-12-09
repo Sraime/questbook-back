@@ -9,6 +9,9 @@ export interface PublicToken {
   x: number;
   y: number;
   size: number;
+  /// En degres, dans le sens des aiguilles d'une montre. Absente pour un pion
+  /// droit.
+  rotation?: number;
   assetKey?: string;
 }
 
@@ -47,7 +50,7 @@ function publicTokens(raw: string): PublicToken[] {
   for (const entry of parsed) {
     if (typeof entry !== 'object' || entry === null) continue;
     const token = entry as Record<string, unknown>;
-    const { id, kind, color, x, y, size, assetKey } = token;
+    const { id, kind, color, x, y, size, rotation, assetKey } = token;
     if (typeof id !== 'string' || !isFiniteNumber(x) || !isFiniteNumber(y)) continue;
 
     tokens.push({
@@ -57,6 +60,7 @@ function publicTokens(raw: string): PublicToken[] {
       x,
       y,
       size: isFiniteNumber(size) ? size : 0.07,
+      ...(isFiniteNumber(rotation) && rotation !== 0 ? { rotation } : {}),
       ...(typeof assetKey === 'string' ? { assetKey } : {}),
     });
   }

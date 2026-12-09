@@ -1401,8 +1401,8 @@ ailleurs que dans la bonne volonté de la page :
   à l'arrêt et à l'annulation. Le serveur ne sait pas redonner un lien :
   l'app du MJ le garde dans son cache local.
 - **Le plateau est nettoyé** (`projection.board.ts`) : des pions, seuls
-  `id`, `kind`, `color`, `x`, `y`, `size` et `assetKey` passent, recopiés un
-  par un. Le lien d'un pion vers son personnage — l'identifiant d'un joueur,
+  `id`, `kind`, `color`, `x`, `y`, `size`, `rotation` et `assetKey` passent,
+  recopiés un par un. Le lien d'un pion vers son personnage — l'identifiant d'un joueur,
   d'un PNJ pas encore rencontré — ne quitte jamais le serveur, et un champ
   ajouté demain par l'app n'y passera pas sans qu'on l'ait décidé.
 - **La page ne charge que ce qui vient d'ici** : `Content-Security-Policy`
